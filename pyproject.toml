@@ -9,8 +9,10 @@ authors = [
 requires-python = ">=3.10"
 dependencies = [
     "dotenv>=0.9.9",
+    "loguru>=0.7.3",
     "minio>=7.2.20",
     "polars>=1.40.1",
+    "rich>=15.0.0",
 ]
 
 [project.scripts]
