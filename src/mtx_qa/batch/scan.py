@@ -59,7 +59,11 @@ def find_clips(vid_root: Path) -> Result[list[ClipInfo], str]:
 
     return ok(clip_list)
 
-vid_root = Path("data/housework")
-clips_list = find_clips(vid_root).unwrap_or([])
 
-rprint(clips_list)
+if __name__ == "__main__":
+
+    vid_root = Path("data/housework")
+    
+    clips_list = find_clips(vid_root).unwrap_or([])
+
+    rprint(clips_list)
