@@ -45,11 +45,30 @@ def parallel_map(
     per_task_timeout: float | None = None,  # 单任务最大等待时间（秒）
 ) -> list:
     """
-    通用并行 map（抗卡死版本）
-    - 单任务可超时
-    - 单任务失败不影响整体
-    - executor 不陪葬
+    并行执行函数映射操作。
+    
+    该函数将给定的函数应用于可迭代对象中的每个元素，支持多线程或多进程并行处理，
+    并可选择显示进度条和设置单个任务的超时时间。
+    
+    Args:
+        func (Callable[..., Any]): 要应用于每个元素的函数
+        iterable (Iterable): 输入的可迭代对象, 给并行运行的函数提供参数, 可以是列表，元组，字典
+        num_workers (int | None, optional): 工作线程/进程数量。如果为 None，则使用默认值
+        use_process (bool, optional): 是否使用多进程而不是多线程。默认为 False（使用多线程）
+        show_progress (bool, optional): 是否显示进度条。默认为 False
+        per_task_timeout (float | None, optional): 单个任务的最大等待时间（秒）。如果为 None，则无超时限制
+    
+    Returns:
+        list: 包含所有函数调用结果的列表，顺序与输入可迭代对象保持一致
+        
+    Examples:
+        >>> def square(x):
+        ...     return x * x
+        >>> result = parallel_map(square, [1, 2, 3, 4], num_workers=2)
+        >>> print(result)
+        [1, 4, 9, 16]
     """
+
     # iterable 只展开一次，防止 generator 被吃掉
     items = list(iterable)
     total = len(items)

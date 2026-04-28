@@ -223,6 +223,7 @@ dependencies = [
     { name = "dotenv" },
     { name = "loguru" },
     { name = "minio" },
+    { name = "nonone" },
     { name = "polars" },
     { name = "rich" },
 ]
@@ -232,8 +233,18 @@ requires-dist = [
     { name = "dotenv", specifier = ">=0.9.9" },
     { name = "loguru", specifier = ">=0.7.3" },
     { name = "minio", specifier = ">=7.2.20" },
+    { name = "nonone", specifier = ">=0.1.2" },
     { name = "polars", specifier = ">=1.40.1" },
     { name = "rich", specifier = ">=15.0.0" },
+]
+
+[[package]]
+name = "nonone"
+version = "0.1.2"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/b9/7e/1bb18959924f6a8b7adbb262e65046671774ddaae02ee526223f76954377/nonone-0.1.2.tar.gz", hash = "sha256:5cdeae0a0c804ab5b37c4194c71ad5fb58e0e5efc7637f7e53d880287893b9f0", size = 4231, upload-time = "2026-04-27T10:48:52.727Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/18/ca/8877b8dfe003a4313bed4a726c93cbb9ed39cc980f31196dff22b7a7bf9a/nonone-0.1.2-py3-none-any.whl", hash = "sha256:10eaf2fdfd89e66adeffbcf6c358e5bbd9fd5a2dd1d2fdd1a84a4701089e2e42", size = 5187, upload-time = "2026-04-27T10:48:51.123Z" },
 ]
 
 [[package]]
