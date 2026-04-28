@@ -19,8 +19,8 @@ from rich.progress import track
 
 jsonl_path = Path("data/housework/vlm.jsonl")
 if jsonl_path.exists():
-    text = input("已存在 jsonl 文件，是否覆盖？(y/n)")
-    if text.lower() != "y":
+    desc_en = input("已存在 jsonl 文件，是否覆盖？(y/n)")
+    if desc_en.lower() != "y":
         exit()
     else:
         jsonl_path.unlink()
@@ -40,7 +40,7 @@ csv_writer = CsvWriter(fieldnames=["name", "vlm", "timestamp"])
 rec = Recorder(csv_path, writer=csv_writer, auto_timestamp=True)
 
 csv_path = Path("data/housework/vlm_ret.csv")
-csv_writer = CsvWriter(fieldnames=["name", "vlm", "timestamp"])
+csv_writer = CsvWriter(fieldnames=["name", "en", "zh", "timestamp"])
 rec = Recorder(csv_path, writer=csv_writer, auto_timestamp=True)
 # rec.record({"name": "test", "vlm": "rwwrwrwe"})
 
@@ -51,10 +51,10 @@ for clip in track(clips_list):
     messages = build_messages(b64_list)
 
     if messages is not None:
-        text = bot.chat_with_messages(messages)
-
-        print(text)
+        desc_en = bot.chat_with_messages(messages)
+        desc_zh = bot.chat(f"把下面英文原封不动翻译成中文, 不用任何解释: {desc_en}")
+        print(desc_en, "\n",desc_zh, "\n\n")
     
-        rec.record({"name": clip.file_name, "vlm": text})
+        rec.record({"name": clip.path, "en": desc_en, "zh": desc_zh})
         
 rec.close()
