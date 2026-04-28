@@ -4,8 +4,8 @@ import threading
 from queue import Queue, Empty
 from datetime import datetime
 from pathlib import Path
-from typing import Protocol, runtime_checkable
-from collections.abc import Iterable
+from typing import Literal, Protocol, runtime_checkable
+
 
 # ---------- 策略接口 ----------
 
@@ -28,26 +28,49 @@ class JsonlWriter:
     def close(self) -> None:
         self.file.close()
 
+
 class CsvWriter:
-    def __init__(self, fieldnames: list[str], auto_header: bool = True):
+    def __init__(
+        self, 
+        fieldnames: list[str], 
+        auto_header: bool = True,
+        extrasaction: Literal['raise', 'ignore'] = "raise",  # 默认严格，可选 "ignore"
+        encoding: str = "utf-8"
+    ):
         self.fieldnames = fieldnames
         self.auto_header = auto_header
+        self.extrasaction: Literal['raise', 'ignore'] = extrasaction
+        self.encoding = encoding
         self._writer = None
         self.file = None
 
     def open(self, path: Path) -> None:
-        self.file = path.open("a", newline="", encoding="utf-8")
-        self._writer = csv.DictWriter(self.file, fieldnames=self.fieldnames)
+        # 打开文件，newline="" 是 csv 模块的标准要求
+        self.file = path.open("a", newline="", encoding=self.encoding)
+        self._writer = csv.DictWriter(
+            self.file, 
+            fieldnames=self.fieldnames,
+            extrasaction=self.extrasaction
+        )
+        
+        # 仅在文件为空时写入表头
         if self.auto_header and self.file.tell() == 0:
             self._writer.writeheader()
 
     def write(self, item: dict[str, object]) -> None:
-        if self._writer:
+        if not self._writer:
+            return
+        
+        try:
             self._writer.writerow(item)
+        except ValueError as e:
+            # 当 extrasaction="raise" 时，这里会捕获到多余字段的错误
+            print(f"CSV 写入失败，字段不匹配: {e} | 数据: {item}")
 
     def close(self) -> None:
         if self.file:
             self.file.close()
+
 
 # ---------- 核心控制器 (组合者) ----------
 
