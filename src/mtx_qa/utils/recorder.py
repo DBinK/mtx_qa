@@ -13,20 +13,31 @@ class DataWriter(Protocol):
     """定义写入器的协议"""
     def open(self, path: Path) -> None: ...
     def write(self, item: dict[str, object]) -> None: ...
+    def flush(self) -> None: ...
     def close(self) -> None: ...
 
 
 # ---------- 具体策略实现 ----------
 
 class JsonlWriter:
+    def __init__(self) -> None:
+        self.file = None
+
     def open(self, path: Path) -> None:
-        self.file = path.open("a", encoding="utf-8")
+        # buffering=1 开启行缓冲，遇到换行符自动刷盘
+        self.file = path.open("a", encoding="utf-8", buffering=1)
 
     def write(self, item: dict[str, object]) -> None:
-        self.file.write(json.dumps(item, ensure_ascii=False) + "\n")
+        if self.file:
+            self.file.write(json.dumps(item, ensure_ascii=False) + "\n")
+
+    def flush(self) -> None:
+        if self.file:
+            self.file.flush()
 
     def close(self) -> None:
-        self.file.close()
+        if self.file:
+            self.file.close()
 
 
 class CsvWriter:
@@ -34,7 +45,7 @@ class CsvWriter:
         self, 
         fieldnames: list[str], 
         auto_header: bool = True,
-        extrasaction: Literal['raise', 'ignore'] = "raise",  # 默认严格，可选 "ignore"
+        extrasaction: Literal['raise', 'ignore'] = "raise",
         encoding: str = "utf-8"
     ):
         self.fieldnames = fieldnames
@@ -45,37 +56,37 @@ class CsvWriter:
         self.file = None
 
     def open(self, path: Path) -> None:
-        # 打开文件，newline="" 是 csv 模块的标准要求
-        self.file = path.open("a", newline="", encoding=self.encoding)
+        # CSV 同样开启行缓冲
+        self.file = path.open("a", newline="", encoding=self.encoding, buffering=1)
         self._writer = csv.DictWriter(
             self.file, 
             fieldnames=self.fieldnames,
             extrasaction=self.extrasaction
         )
         
-        # 仅在文件为空时写入表头
         if self.auto_header and self.file.tell() == 0:
             self._writer.writeheader()
+            self.flush()
 
     def write(self, item: dict[str, object]) -> None:
-        if not self._writer:
-            return
-        
-        try:
-            self._writer.writerow(item)
-        except ValueError as e:
-            # 当 extrasaction="raise" 时，这里会捕获到多余字段的错误
-            print(f"CSV 写入失败，字段不匹配: {e} | 数据: {item}")
+        if self._writer:
+            try:
+                self._writer.writerow(item)
+            except ValueError as e:
+                print(f"CSV 写入失败: {e} | 数据: {item}")
+
+    def flush(self) -> None:
+        if self.file:
+            self.file.flush()
 
     def close(self) -> None:
         if self.file:
             self.file.close()
 
 
-# ---------- 核心控制器 (组合者) ----------
+# ---------- 核心控制器 ----------
 
 class Recorder:
-    """异步记录器：组合不同的 Writer 实现"""
     def __init__(
         self, 
         path: str | Path, 
@@ -109,20 +120,23 @@ class Recorder:
 
     def record(self, data: dict[str, object]) -> None:
         if self.auto_timestamp and "timestamp" not in data:
-            # 浅拷贝避免污染外部字典
             data = {**data, "timestamp": datetime.now().isoformat()}
         self.queue.put(data)
 
     def _worker(self) -> None:
         self.writer.open(self.path)
         try:
-            while True:
-                if self._stop_event.is_set() and self.queue.empty():
-                    break
+            while not (self._stop_event.is_set() and self.queue.empty()):
                 try:
-                    item = self.queue.get(timeout=0.2)
+                    # 较短的超时时间，以便能快速响应 flush 逻辑
+                    item = self.queue.get(timeout=0.1)
                     self.writer.write(item)
                     self.queue.task_done()
+                    
+                    # 核心逻辑：如果当前队列已经写完了，立即执行一次物理刷新
+                    if self.queue.empty():
+                        self.writer.flush()
+                        
                 except Empty:
                     continue
         finally:
@@ -130,19 +144,24 @@ class Recorder:
 
     def close(self) -> None:
         self._stop_event.set()
-        self._thread.join()
+        if self._thread.is_alive():
+            self._thread.join()
+
 
 # ---------- 使用示例 ----------
-
 if __name__ == "__main__":
     from rich import print as rprint
-
-    # 组合 CSV 写入逻辑
+    
+    # 示例：使用 JSONL 写入器
+    # recorder = Recorder("logs/data.jsonl", writer=JsonlWriter(), auto_timestamp=True)
+    
+    # 示例：使用 CSV 写入器
     csv_logic = CsvWriter(fieldnames=["id", "value", "timestamp"])
     recorder = Recorder("logs/data.csv", writer=csv_logic, auto_timestamp=True)
 
     for i in range(10):
         recorder.record({"id": i, "value": i * 10})
+        # 即使这里没有 close，只要数据发送完毕，_worker 也会因为 queue.empty() 执行 flush
     
     recorder.close()
-    rprint("[green]记录完成[/green]")
+    rprint("[bold green]数据已实时保存并安全关闭[/bold green]")

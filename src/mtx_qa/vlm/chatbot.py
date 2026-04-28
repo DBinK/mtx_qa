@@ -161,7 +161,7 @@ class ChatBot:
 
 
 if __name__ == "__main__":
-    from motion_qc.vlm.config import llm_config
+    from mtx_qa.vlm.config import llm_config
 
     text = """```jsonadasdasd
 {

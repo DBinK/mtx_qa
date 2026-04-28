@@ -12,6 +12,7 @@ dependencies = [
     "loguru>=0.7.3",
     "minio>=7.2.20",
     "nonone>=0.1.2",
+    "openai>=2.32.0",
     "opencv-python>=4.13.0.92",
     "polars>=1.40.1",
     "pydantic>=2.13.3",

@@ -97,7 +97,7 @@ def build_messages(b64_list: list[str]) -> list | None:
             "role": "user",
             "content": [
                 {"type": "text", "text": prompt},
-                # * build_imgs_content(b64_list),  # 构建图片内容
+                * build_imgs_content(b64_list),  # 构建图片内容
             ],
         },
     ]
