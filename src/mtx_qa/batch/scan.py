@@ -3,8 +3,9 @@ from pathlib import Path
 from typing import NamedTuple
 from rich import print as rprint
 
-from mtx_qa.utils.files import find_files
+from nonone import ok, err, Result
 
+from mtx_qa.utils.files import find_files
 
 class ClipInfo(NamedTuple):
     path: str
@@ -15,54 +16,50 @@ class ClipInfo(NamedTuple):
     subtask_label: str
 
     @classmethod
-    def from_dict(cls, d: dict) -> "ClipInfo":
-        # 这种方式可以在实例化前进行数据清洗或格式化
+    def from_dict(cls, d: dict, root_path: Path) -> "ClipInfo":
+        """
+        在类方法中统一处理路径拼接
+        """
+        file_name = d.get("file_name", "")
+        full_path = (root_path / file_name).as_posix()
+        
         return cls(
-            path=d.get("path", ""),
-            file_name=d.get("file_name", ""),
+            path=full_path,
+            file_name=file_name,
             scenario=d.get("scenario", ""),
             environment=d.get("environment", ""),
             task_label=d.get("task_label", ""),
             subtask_label=d.get("subtask_label", "")
         )
 
+def find_clips(vid_root: Path) -> Result[list[ClipInfo], str]:
+    meta_path_list = find_files(vid_root, include=("meta.json",), recursive=True)
 
-root = "data/housework"
-suffixes = (".json",)
-include = ("meta.json",)
+    clip_list: list[ClipInfo] = []
 
-meta_path_list = find_files(
-    root,
-    suffixes,
-    recursive=True,
-)
-
-rprint(meta_path_list)
-
-meta_dict_list = []
-for meta_path in meta_path_list:
-    meta_dict: dict = json.load(open(meta_path))
-    meta_dict.update({"meta_root": meta_path.parent.absolute().as_posix()})
-    meta_dict_list.append(meta_dict)
-
-rprint(meta_dict_list[0])
-
-clip_list = []
-for meta_dict in meta_dict_list:
-    for clip in meta_dict.get("clips", {}):
-        clip: dict
-        meta_root = Path(meta_dict.get("meta_root", ""))
-        file_name = Path(clip.get("file_name", ""))
-        file_path = meta_root / file_name
-        clip_list.append(
-            ClipInfo(
-                path=file_path.as_posix(),
-                file_name=clip.get("file_name", ""),
-                scenario = clip.get("scenario", ""),
-                environment = clip.get("environment", ""),
-                task_label = clip.get("task_label", ""),
-                subtask_label = clip.get("subtask_label", ""),
+    for meta_path in meta_path_list:
+        meta_path = Path(meta_path)
+        try:
+            with meta_path.open("r", encoding="utf-8") as f:
+                data: dict = json.load(f)
+            
+            current_root = meta_path.parent.absolute()  # 预先获取当前 meta 所在的绝对路径根目录
+            
+            clips: list = data.get("clips", [])
+            if not isinstance(clips, list):
+                continue
+                
+            clip_list.extend(
+                ClipInfo.from_dict(clip, current_root) for clip in clips
             )
-        )
+            
+        except (json.JSONDecodeError, OSError) as e:
+            print(f"处理文件 {meta_path} 失败: {e}")
+            return err(f"处理文件 {meta_path} 错误: {e}")
 
-rprint(clip_list)
+    return ok(clip_list)
+
+vid_root = Path("data/housework")
+clips_list = find_clips(vid_root).unwrap_or([])
+
+rprint(clips_list)
