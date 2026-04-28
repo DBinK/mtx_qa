@@ -1,11 +1,10 @@
-import json
 import csv
+import json
 import threading
-from queue import Queue, Empty
 from datetime import datetime
 from pathlib import Path
+from queue import Empty, Queue
 from typing import Literal, Protocol, runtime_checkable
-
 
 # ---------- 策略接口 ----------
 
@@ -15,6 +14,7 @@ class DataWriter(Protocol):
     def open(self, path: Path) -> None: ...
     def write(self, item: dict[str, object]) -> None: ...
     def close(self) -> None: ...
+
 
 # ---------- 具体策略实现 ----------
 
@@ -74,7 +74,7 @@ class CsvWriter:
 
 # ---------- 核心控制器 (组合者) ----------
 
-class AsyncRecorder:
+class Recorder:
     """异步记录器：组合不同的 Writer 实现"""
     def __init__(
         self, 
@@ -139,7 +139,7 @@ if __name__ == "__main__":
 
     # 组合 CSV 写入逻辑
     csv_logic = CsvWriter(fieldnames=["id", "value", "timestamp"])
-    recorder = AsyncRecorder("logs/data.csv", writer=csv_logic, auto_timestamp=True)
+    recorder = Recorder("logs/data.csv", writer=csv_logic, auto_timestamp=True)
 
     for i in range(10):
         recorder.record({"id": i, "value": i * 10})
