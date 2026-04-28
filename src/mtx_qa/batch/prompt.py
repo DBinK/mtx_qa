@@ -64,10 +64,42 @@ example = """
 
 prompt = f"""
 我需要做视频标注任务, 我会给你这个视频的预标注信息和一系列顺序提供的视频帧,
-你需要根据视频帧, 仅用一句话客观描述视频内容, 仅返回视频描述纯文本, 不用解释, 下面是一些例子: 
+你需要根据视频帧, 仅用一句话客观描述视频内容, 仅返回视频描述纯文本, 用英文, 不用任何解释, 下面是一些例子: 
 
 {example}
 
 下面是已采样的视频帧:
 
 """
+
+def build_imgs_content(b64_list: list[str]) -> list:
+    """
+    将base64 图片列表转为 content 列表
+    """
+    return [
+        {
+            "type": "image_url",
+            "image_url": {"url": f"data:image/jpeg;base64,{b64}"},
+        }
+        for b64 in b64_list
+    ]
+
+def build_messages(b64_list: list[str]) -> list | None:
+    """
+    构建视频帧分析消息
+    """
+    if len(b64_list) == 0:
+        print("b64_list 为 空")
+        return
+    
+    messages = [
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": prompt},
+                # * build_imgs_content(b64_list),  # 构建图片内容
+            ],
+        },
+    ]
+    return messages
+

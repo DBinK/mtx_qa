@@ -31,7 +31,7 @@ def extract_frames(
     max_width: int = 720,
     interval_sec: float | None = None,
     num_frames: int | None = None
-) -> list[cv2.Mat]:
+) -> list[cv2.typing.MatLike]:
     """
     抽帧到 cv2.Mat 列表
 
