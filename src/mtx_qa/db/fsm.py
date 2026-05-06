@@ -1,36 +1,56 @@
-
 from datetime import datetime
 
 from mtx_qa.db.schema import BatchTask, TaskStatus
 
 
 class TaskStateMachine:
-    stat = TaskStatus
-    waiting_statuses = {stat.PENDING, stat.RETRY}
+    """任务状态机"""
 
-    valid_transitions = {
-        stat.PENDING: {stat.PROCESSING, stat.CANCELED},
-        stat.RETRY: {stat.PROCESSING, stat.CANCELED},
-        stat.PROCESSING: {stat.SUCCESS, stat.FAILED, stat.CANCELED},
+    # 状态集合
+    WAITING = {TaskStatus.PENDING, TaskStatus.RETRY}
+    WORKING = {TaskStatus.PROCESSING}
+    DONE = {TaskStatus.SUCCESS, TaskStatus.FAILED, TaskStatus.CANCELED}
+
+    # 合法转移映射
+    TRANS: dict[TaskStatus, set[TaskStatus]] = {
+        TaskStatus.PENDING: {TaskStatus.PROCESSING, TaskStatus.CANCELED},
+        TaskStatus.RETRY: {TaskStatus.PROCESSING, TaskStatus.CANCELED},
+        TaskStatus.PROCESSING: {TaskStatus.SUCCESS, TaskStatus.FAILED, TaskStatus.CANCELED},
     }
 
     @classmethod
-    def can_change_status(cls, current_status: TaskStatus, new_status: TaskStatus) -> bool:
-        return new_status in cls.valid_transitions.get(current_status, set())
-    
+    def is_waiting(cls, status: TaskStatus) -> bool:
+        return status in cls.WAITING
+
     @classmethod
-    def change_status(cls, task: BatchTask, new_status: TaskStatus):
-        if new_status not in cls.valid_transitions.get(task.status, set()):
+    def is_working(cls, status: TaskStatus) -> bool:
+        return status in cls.WORKING
+
+    @classmethod
+    def is_done(cls, status: TaskStatus) -> bool:
+        return status in cls.DONE
+
+    @classmethod
+    def can_trans(cls, cur: TaskStatus, nxt: TaskStatus) -> bool:
+        return nxt in cls.TRANS.get(cur, set())
+
+    @classmethod
+    def trans(cls, task: BatchTask, new_status: TaskStatus) -> None:
+        if not cls.can_trans(task.status, new_status):
             raise ValueError(f"非法状态: {task.status} -> {new_status}")
 
-        task.status = new_status  # 更新状态
-        task.updated_at = datetime.now()
+        now = datetime.now()
+        task.status = new_status
+        task.updated_at = now
 
+        # 记录开始时间：进入工作状态且尚未记录开始时
         if new_status == TaskStatus.PROCESSING and task.started_at is None:
-            task.started_at = datetime.now()
+            task.started_at = now
 
-        if new_status in (TaskStatus.SUCCESS, TaskStatus.FAILED, TaskStatus.CANCELED):
-            task.ended_at = datetime.now()
+        # 记录结束时间：进入终态
+        if cls.is_done(new_status):
+            task.ended_at = now
 
+        # 增加重试次数：进入重试状态
         if new_status == TaskStatus.RETRY:
             task.retries += 1

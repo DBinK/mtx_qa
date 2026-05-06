@@ -6,8 +6,7 @@ from sqlmodel import Session, desc, select
 
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
 from mtx_qa.db.engine import get_session
-from mtx_qa.db.fsm import TaskStateMachine
-
+from mtx_qa.db.fsm import TaskStateMachine as fsm
 # 全局 session 实例, 作为默认参数
 with get_session() as session:
     SESSION = session
@@ -82,7 +81,7 @@ class TaskManager:
         self.session.refresh(task)
 
     def change_status(self, task: BatchTask, status: TaskStatus, persist: bool = True):
-        TaskStateMachine.change_status(task, status)
+        TaskStateMachine.trans(task, status)
         if persist:  # 持久化
             self.persist_task(task)
 
