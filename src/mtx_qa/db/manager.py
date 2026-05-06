@@ -8,6 +8,7 @@ from sqlmodel import Session, desc, select
 
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
 from mtx_qa.db.engine import get_session
+from mtx_qa.db.fsm import TaskStateMachine
 
 # 全局 session 实例, 作为默认参数
 with get_session() as session:
@@ -81,6 +82,11 @@ class TaskManager:
         self.session.commit()
         self.session.refresh(task)
 
+    def change_status(self, task: BatchTask, status: TaskStatus, persist: bool = True):
+        TaskStateMachine.change_status(task, status)
+        if persist:  # 持久化
+            self.persist_task(task)
+
     def update_task(
         self,
         task: BatchTask,
@@ -92,8 +98,10 @@ class TaskManager:
         persist: bool = True  # 是否持久化到数据库
     ):
         """更新任务阶段状态到数据库"""
+        if status is not None:
+            self.change_status(task, status, False)
+
         task.stage = stage if stage is not None else task.stage
-        task.status = status if status is not None else task.status
         task.stage_status[task.stage] = task.status
 
         if results is not None:
@@ -102,7 +110,6 @@ class TaskManager:
         if errors is not None:
             task.errors.update({task.stage: errors})
 
-        task.updated_at = datetime.now()
-
         if persist:  # 持久化
             self.persist_task(task)
+    

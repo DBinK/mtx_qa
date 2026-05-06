@@ -1,23 +1,22 @@
-
 from datetime import datetime
 
-from mtx_qa.db.schema import BatchTask, TaskStatus, TaskStage
+from mtx_qa.db.manager import TaskManager
+from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
+
 from mtx_qa.media.metadata import FilterRules, video_filter
 from mtx_qa.media.sample import extract_frames
+
 from mtx_qa.vlm.b64 import cv2_list_to_base64
 from mtx_qa.vlm.chatbot import ChatBot
-from mtx_qa.vlm.config import get_config, ModelID
+from mtx_qa.vlm.config import get_config
 from mtx_qa.vlm.prompt import build_messages
 from mtx_qa.vlm.structs import FrameCheckResult
-
-from mtx_qa.db.manager import TaskManager
 
 # 全局任务管理器实例
 MANAGER = TaskManager()
 
 class StageRunner:
     manager = MANAGER
-    session = MANAGER.session
     def run(self, task: BatchTask):
         raise NotImplementedError
 
@@ -128,29 +127,17 @@ class Worker():
                         errors={"msg": "file_path is None"},
                     )
                     break
-
-                # 检查是否是重试的任务
-                if task.status == TaskStatus.RETRY:
-                    task.retries += 1
-                    self.manager.persist_task(task)
                 
                 # 标记为处理中
-                self.manager.update_task(
-                    task,
-                    stage=stage,  # 此处需要更新 stage
-                    status=TaskStatus.PROCESSING,
-                )
+                self.manager.change_status(task, TaskStatus.PROCESSING)
 
                 # 开始运行步骤
                 runner.run(task)
 
                 # 如果还能重试, 就标记为重试等待中
                 if task.status == TaskStatus.FAILED and task.retries < task.max_retries:
-                    self.manager.update_task(
-                        task,
-                        status=TaskStatus.RETRY,
-                    )
-
+                    self.manager.change_status(task, TaskStatus.RETRY)
+                
                 self.manager.update_task(task)
 
             except Exception as e:
