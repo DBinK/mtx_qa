@@ -1,9 +1,7 @@
 import time
-from datetime import datetime
 from pathlib import Path
 
-from loguru import logger
-from rich import print as rprint
+from mtx_qa.utils.log import logger
 from sqlmodel import Session, desc, select
 
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
@@ -20,9 +18,10 @@ class TaskManager:
 
     def register_batch(
         self,
-        file_paths: list[str | Path],
-        task_params: dict[str, dict],
-        batch_name: str | None = None
+        file_paths: list[Path],
+        task_params: dict[TaskStage, dict],
+        batch_note: str | None = None,
+        pipe_ver: str | None = None,
     ) -> int:
         """
         注册一个新批次
@@ -32,14 +31,14 @@ class TaskManager:
         tasks = []
         
         for path in file_paths:
-            # 第一时间转换为 Path 对象, 并存入模型
-            p = Path(path)
             task = BatchTask(
                 batch_id=batch_id,
-                batch_name=batch_name,
-                file_path=str(p),
-                task_params=task_params
+                batch_note=batch_note,
+                file_path=path.as_posix(),
+                task_params=task_params,
             )
+            if pipe_ver is not None:
+                task.pipe_ver = pipe_ver
             tasks.append(task)
 
         self.session.add_all(tasks)

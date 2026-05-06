@@ -29,7 +29,7 @@ class BatchTask(SQLModel, table=True):
     
     ## 基础标识, 注册后不可变
     batch_id: int = Field(index=True)         # 批次ID, 同一批次的任务具有相同的 batch_id, 便于分组查询
-    batch_name: str | None = Field(default=None, index=True)       # 批次名称, 可选, 便于人工识别
+    batch_note: str | None = Field(default=None, index=True)       # 批次 标记, 例如处理对象名称, 批次名称等, 便于查询和调试
     pipe_ver: str = Field(default="v0.1.0")   # 本次处理算法的版本号
     task_id: int | None = Field(default=None, primary_key=True)  # 任务ID
     file_path: str | None = Field(index=True)        # 处理对象的文件路径, 例如视频文件路径, 采样帧文件夹路径等, 便于查询和调试

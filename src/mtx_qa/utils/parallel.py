@@ -14,7 +14,7 @@ from rich.progress import (
     track,
 )
 
-from mtx_qa.utils.logger import logger
+from mtx_qa.utils.log import logger
 
 # ---------------------------------------------------------------------------- #
 #                                  并行执行函数                                   #

@@ -7,7 +7,7 @@ from typing import Callable, Iterable
 from rich.progress import track
 from send2trash import send2trash
 
-from mtx_qa.utils.logger import logger
+from mtx_qa.utils.log import logger
 
 # 类型定义
 FilterFunc = Callable[[Path], bool]

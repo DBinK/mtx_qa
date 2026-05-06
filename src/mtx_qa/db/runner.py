@@ -48,13 +48,6 @@ class MetaFilter(StageWorker):
             )
 
 
-# vlm_config = {
-#     "model_id": ModelID.ALIYUN,
-#     "max_width": 720,
-#     "num_frames": 5,
-#     # "interval_sec": 1.0,
-# }
-
 class VLMCheck(StageWorker):
     def run(self, task: BatchTask):
         assert task.file_path is not None, "file_path is None"  # 已经在外部检查
