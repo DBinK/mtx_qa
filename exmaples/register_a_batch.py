@@ -11,7 +11,6 @@ from mtx_qa.vlm.config import ModelID
 
 tm = TaskManager()
 
-
 task_params = {
     
     TaskStage.META: FilterRules(

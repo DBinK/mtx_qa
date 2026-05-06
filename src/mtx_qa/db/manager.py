@@ -112,3 +112,14 @@ class TaskManager:
         if persist:  # 持久化
             self.persist_task(task)
     
+    def delete_batch(self, batch_id: int):
+        """删除批次"""
+        text = input(f"确定要删除批次 {batch_id} 吗? (y/n)")
+        if text != "y":
+            logger.info("取消删除")
+            return
+        tasks = self.query_tasks(batch_id=batch_id)
+        for task in tasks:
+            self.session.delete(task)
+        self.session.commit()
+        logger.info(f"成功删除批次 {batch_id}")
