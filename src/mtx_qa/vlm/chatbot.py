@@ -85,8 +85,8 @@ class ChatBot:
                 "chat_template_kwargs": {"enable_thinking": False}
             },  # 思考模式控制
         }
-        if json_mode:
-            params["response_format"] = {"type": "json_object"}
+        # if json_mode:
+            # params["response_format"] = {"type": "json_object"}
         return params
 
     def _stream_response(self, response):

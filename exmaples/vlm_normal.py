@@ -1,31 +1,16 @@
-import json
+from datetime import datetime
 from pathlib import Path
+
 from rich import print as rprint
-
-from mtx_qa.batch.scan import find_clips
-from mtx_qa.batch.prompt import build_messages
-
-from mtx_qa.batch.b64 import cv2_list_to_base64
-
-from mtx_qa.media.sample import extract_frames
-
-from mtx_qa.vlm.chatbot import ChatBot
-from mtx_qa.vlm.config import llm_config
-
-from mtx_qa.utils.recorder import Recorder, CsvWriter
-
 from rich.progress import track
 
-
-jsonl_path = Path("data/housework/vlm.jsonl")
-if jsonl_path.exists():
-    desc_en = input("已存在 jsonl 文件，是否覆盖？(y/n)")
-    if desc_en.lower() != "y":
-        exit()
-    else:
-        jsonl_path.unlink()
-else:
-    jsonl_path.parent.mkdir(parents=True, exist_ok=True)
+from mtx_qa.batch.b64 import cv2_list_to_base64
+from mtx_qa.batch.prompt import build_messages
+from mtx_qa.batch.scan import find_clips
+from mtx_qa.media.sample import extract_frames
+from mtx_qa.utils.recorder import CsvWriter, Recorder
+from mtx_qa.vlm.chatbot import ChatBot
+from mtx_qa.vlm.config import llm_config
 
 vid_root = Path("data/housework/")
 
@@ -35,26 +20,23 @@ rprint(clips_list)
 
 bot = ChatBot(llm_config.get("lms", {}), silent=True)
 
-csv_path = Path("data/housework/vlm_ret.csv")
-csv_writer = CsvWriter(fieldnames=["name", "vlm", "timestamp"])
-rec = Recorder(csv_path, writer=csv_writer, auto_timestamp=True)
+suffix = datetime.now().strftime("%Y%m%d_%H%M%S")
+csv_path = Path(f"data/vlm/vlm_ret.{suffix}.csv")
 
-csv_path = Path("data/housework/vlm_ret.csv")
-csv_writer = CsvWriter(fieldnames=["name", "en", "zh", "timestamp"])
+csv_writer = CsvWriter(fieldnames=["clip_info", "src", "en", "zh", "timestamp"])
+
 rec = Recorder(csv_path, writer=csv_writer, auto_timestamp=True)
-# rec.record({"name": "test", "vlm": "rwwrwrwe"})
 
 for clip in track(clips_list):
     frame_list = extract_frames(clip.path, max_width=480, num_frames=3)
     b64_list = cv2_list_to_base64(frame_list)
 
-    messages = build_messages(b64_list)
+    messages = build_messages(clip.info, b64_list)
 
-    if messages is not None:
-        desc_en = bot.chat_with_messages(messages)
-        desc_zh = bot.chat(f"把下面英文原封不动翻译成中文, 不用任何解释: {desc_en}")
-        print(desc_en, "\n",desc_zh, "\n\n")
+    desc_en = bot.chat_with_messages(messages, True)
+    desc_zh = bot.chat(f"把下面desc字段内容翻译成中文, 依旧返回json: {desc_en}", json_mode=True)
+    print(desc_en, "\n",desc_zh, "\n\n")
+
+    rec.record({"clip_info": clip.info, "src": clip.file_name, "en": desc_en, "zh": desc_zh})
     
-        rec.record({"name": clip.path, "en": desc_en, "zh": desc_zh})
-        
 rec.close()

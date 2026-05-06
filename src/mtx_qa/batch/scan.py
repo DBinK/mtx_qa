@@ -32,6 +32,27 @@ class ClipInfo(NamedTuple):
             subtask_label=d.get("subtask_label", "")
         )
 
+    def to_dict(self) -> dict:
+        return {
+            "path": self.path,
+            "file_name": self.file_name,
+            "scenario": self.scenario,
+            "environment": self.environment,
+            "task_label": self.task_label,
+            "subtask_label": self.subtask_label
+        }
+    
+    def to_prompt(self) -> str:
+        cilp_dict = self.to_dict()
+        cilp_dict.pop("path")
+        cilp_dict.pop("file_name")
+        clip_info_str = json.dumps(cilp_dict, ensure_ascii=False)
+        return clip_info_str
+
+    @property
+    def info(self) -> str:
+        return self.to_prompt()
+
 def find_clips(vid_root: Path) -> Result[list[ClipInfo], str]:
     meta_path_list = find_files(vid_root, include=("meta.json",), recursive=True)
 
@@ -67,3 +88,6 @@ if __name__ == "__main__":
     clips_list = find_clips(vid_root).unwrap_or([])
 
     rprint(clips_list)
+
+    for clip in clips_list:
+        rprint(clip.to_prompt())
