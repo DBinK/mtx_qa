@@ -55,18 +55,18 @@ _configs: dict[ModelID, ModelCfg] = {
  
  
 # ===== 对外暴露的工具函数 =====
-def get_config(provider: ModelID | str = ModelID.LMS) -> ModelCfg:
+def get_config(model_id: ModelID | str = ModelID.LMS) -> ModelCfg:
     """统一访问入口，支持传入枚举实例或直接传入字符串名称"""
     
     # 兼容处理外部的字符串输入
-    if isinstance(provider, str):
+    if isinstance(model_id, str):
         # 自动转换为大写匹配枚举值
-        provider = ModelID(provider.upper())
+        model_id = ModelID(model_id.upper())
         
-    config = _configs[provider]
+    config = _configs[model_id]
     
     # 延迟校验：仅在实际需要获取阿里云配置且缺失 key 时才报错
-    if provider == ModelID.ALIYUN and not config.api_key:
+    if model_id == ModelID.ALIYUN and not config.api_key:
         raise ValueError("请设置 DASHSCOPE_API_KEY 环境变量")
         
     return config

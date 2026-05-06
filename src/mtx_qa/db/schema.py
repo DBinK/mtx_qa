@@ -1,3 +1,4 @@
+
 from datetime import datetime
 from enum import Enum
 from sqlmodel import SQLModel, Field, Column
@@ -5,8 +6,7 @@ from sqlalchemy import JSON
 
 class TaskStage(str, Enum):  # 阶段
     META = "META"  # 元数据检查
-    SAMPLE = "SAMPLE"  # 抽帧采样
-    VLM = "VLM"    # VLM 检测
+    VLM  = "VLM"   # VLM 检测
 
 class TaskStatus(str, Enum):  # 每个阶段经历的状态
     PENDING = "PENDING"       # 待处理 (刚注册进来的, 等待运行)

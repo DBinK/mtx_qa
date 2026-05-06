@@ -37,8 +37,8 @@ def extract_frames(
 
     Args:
     - input_path: 输入视频路径
-    - output_dir: 输出目录
-    - only_key_frames: 是否只抽关键帧, 默认为 False, 仅适用于长视频
+    - output_dir: 输出目录, 为空则不输出
+    - only_key_frames: 是否只抽关键帧, 默认为 False, 仅适用于长视频且对抽帧时间准确度要求不高
     - max_width: 最大宽度
     - interval_sec: 按时间间隔抽帧
     - num_frames: 按需要的帧数抽帧

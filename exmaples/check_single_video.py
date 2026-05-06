@@ -27,6 +27,7 @@ rprint(ret_filter)
 if not ret_filter.passed:
     exit(1)
 
+# VLM 分析
 img_cv2_list = extract_frames(video_path, num_frames=4)
 img_b64_list = cv2_list_to_base64(img_cv2_list)
 msgs = build_messages(img_b64_list)
@@ -37,8 +38,8 @@ rprint(ret_chat)
 
 # 从文本中提取 JSON 部分 (可选)
 ret_json = chatbot.extract_json(ret_chat.unwrap_or(""))
-# 使用 Pydantic 结构化解析 LLM 响应
 
+# 使用 Pydantic 结构化解析 LLM 响应
 check_result = FrameCheckResult.from_json(ret_json.unwrap_or(""))
 
 rprint(check_result)

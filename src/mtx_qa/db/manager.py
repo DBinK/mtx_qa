@@ -7,17 +7,20 @@ from rich import print as rprint
 from sqlmodel import Session, desc, select
 
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
-from mtx_qa.db.state_machine import TaskStateMachine
+from mtx_qa.db.engine import get_session
 
+# 全局 session 实例, 作为默认参数
+with get_session() as session:
+    SESSION = session
 
 class TaskManager:
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session = SESSION) -> None:
         self.session = session
 
     def register_batch(
         self,
         file_paths: list[str | Path],
-        task_params: dict[str, object],
+        task_params: dict[str, dict],
         batch_name: str | None = None
     ) -> int:
         """
@@ -71,67 +74,35 @@ class TaskManager:
             
         return list(self.session.exec(statement).all())
 
-    def update_task(
-        self,
-        task: BatchTask,
-        new_stage: TaskStage | None = None,
-        new_status: TaskStatus | None = None,
-        result_data: dict[str, object] | None = None,
-        error_msg: str | None = None
-    ) -> None:
-        """
-        统一的状态更新总线
-        处理状态流转、时间字段更新、以及各种 JSON 字段的同步
-        """
-        now = datetime.now()
-        task.updated_at = now
 
-        # 处理时间审计
-        if task.started_at is None and new_status == TaskStatus.PROCESSING:
-            task.started_at = now
-            
-        if new_status in {TaskStatus.SUCCESS, TaskStatus.FAILED, TaskStatus.CANCELED}:
-            task.ended_at = now
-
-        # 更新核心阶段与状态
-        if new_stage is not None:
-            task.stage = new_stage
-        if new_status is not None:
-            task.status = new_status
-
-        # 触发 SQLAlchemy 的 JSON 字段更新 (需要重新赋值)
-        current_stage_status = dict(task.stage_status)
-        current_stage_status[task.stage.value] = task.status.value
-        task.stage_status = current_stage_status
-
-        # 记录成功结果
-        if result_data is not None:
-            current_results = dict(task.results)
-            current_results[task.stage.value] = result_data
-            task.results = current_results
-
-        # 记录报错信息
-        if error_msg is not None:
-            current_errors = dict(task.errors)
-            current_errors[task.stage.value] = error_msg
-            task.errors = current_errors
-
+    def persist_task(self, task: BatchTask):
+        """更新任务到数据库"""
         self.session.add(task)
         self.session.commit()
         self.session.refresh(task)
+
+    def update_task(
+        self,
+        task: BatchTask,
+        status: TaskStatus | None = None,
+        stage: TaskStage | None = None,   # 阶段
+        *,
+        results: dict | None = None,  
+        errors: dict | None = None,   
+        persist: bool = True  # 是否持久化到数据库
+    ):
+        """更新任务阶段状态到数据库"""
+        task.stage = stage if stage is not None else task.stage
+        task.status = status if status is not None else task.status
+        task.stage_status[task.stage] = task.status
+
+        if results is not None:
+            task.results.update({task.stage: results})
         
-        logger.debug(f"任务 [bold cyan]{task.task_id}[/] 状态已更新为 {task.stage.value} -> {task.status.value}")
+        if errors is not None:
+            task.errors.update({task.stage: errors})
 
+        task.updated_at = datetime.now()
 
-    def handle_task_failure(self, task: BatchTask, error_msg: str) -> None:
-        """
-        专门处理失败与重试逻辑
-        """
-        task.retries += 1
-        if task.retries >= task.max_retries:
-            logger.error(f"任务 {task.task_id} 已达最大重试次数, 标记为 FAILED")
-            self.update_task(task, new_status=TaskStatus.FAILED, error_msg=error_msg)
-        else:
-            logger.warning(f"任务 {task.task_id} 遇到错误, 准备重试 ({task.retries}/{task.max_retries})")
-            # 这里可以扩展计算 next_retry_at 进行指数退避
-            self.update_task(task, new_status=TaskStatus.RETRY, error_msg=error_msg)
+        if persist:  # 持久化
+            self.persist_task(task)
