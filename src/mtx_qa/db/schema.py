@@ -46,13 +46,12 @@ class BatchTask(SQLModel, table=True):
     ## 状态类, 运行时更新
     stage: TaskStage = Field(default=TaskStage.META, index=True)  # 当前阶段, 由 worker 在处理时更新
     status: TaskStatus = Field(default=TaskStatus.PENDING, index=True)  # 当前阶段运行的状态
-    retries: int = Field(default=0)      # 当前阶段运行失败的次数
-    max_retries: int = Field(default=3)  # 最大重试次数, 可选实现, 超过后状态转为 FAILED
-    
-    ## 数据存档, 主要存档任务数据到 JSON, 不推荐用做条件判断等
     stage_status: dict[str, str] = Field(   # 预填充各阶段状态, 例如 {"META": "PENDING", "VLM": "PENDING"}
         default_factory=init_stage_status, sa_column=Column(JSON)
-    )
+    )# 数据存档, 主要存档任务数据到 JSON, 不推荐用做条件判断等
+    
+    retries: int = Field(default=0)      # 当前阶段运行失败的次数
+    max_retries: int = Field(default=3)  # 最大重试次数, 可选实现, 超过后状态转为 FAILED
     
     # 严格只存成功结果, 例如 {"META": {...}, "VLM": {...}}
     results: dict[str, dict] = Field(default_factory=dict, sa_column=Column(JSON))

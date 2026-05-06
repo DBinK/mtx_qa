@@ -21,7 +21,7 @@ task_params = {
         # min_height=320, 
         min_duration=4.5, 
         max_duration=21.5
-    ).model_dump_json(),
+    ).model_dump(),
 
     TaskStage.VLM: {
         "model_id": ModelID.ALIYUN,
@@ -37,5 +37,8 @@ src_dir = "/data/source/test_n100/1_Fight2_1148_n51/"
 paths = find_files(src_dir, suffixes=[".mp4", ".avi", ".mov"])
 rprint(paths[:3])
 
-register_id = tm.register_batch(paths, task_params)
-
+register_id = tm.register_batch(
+    file_paths=paths, 
+    task_params=task_params, 
+    batch_note="测试任务"
+)

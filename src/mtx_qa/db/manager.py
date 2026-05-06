@@ -35,7 +35,7 @@ class TaskManager:
                 batch_id=batch_id,
                 batch_note=batch_note,
                 file_path=path.as_posix(),
-                task_params=task_params,
+                task_params=task_params, # type: ignore
             )
             if pipe_ver is not None:
                 task.pipe_ver = pipe_ver
