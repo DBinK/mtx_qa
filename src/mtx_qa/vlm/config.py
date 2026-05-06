@@ -75,7 +75,7 @@ _configs: dict[ModelID, ModelCfg] = {
  
  
 # ===== 对外暴露的工具函数 =====
-def get_config(provider: ModelID | str) -> ModelCfg:
+def get_config(provider: ModelID | str = ModelID.LMS) -> ModelCfg:
     """统一访问入口，支持传入枚举实例或直接传入字符串名称"""
     
     # 兼容处理外部的字符串输入

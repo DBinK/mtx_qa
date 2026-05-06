@@ -48,13 +48,13 @@ def build_images_content(b64_list: list[str]) -> list:
         for b64 in b64_list
     ]
 
-def build_messages(b64_list: list[str]) -> list | None:
+def build_messages(b64_list: list[str]) -> list[dict]:
     """
     构建视频帧分析消息
     """
-    if len(b64_list) == 0:
-        print("b64_list 为 空")
-        return
+    # if len(b64_list) == 0:
+    #     print("b64_list 为 空")
+    #     return
     
     messages = [
         {

@@ -50,6 +50,7 @@ class FilterResult(BaseModel):
     issues: List[str] = []   # 简短标识，用于统计
     reasons: List[str] = []  # 详细描述，用于展示给用户
 
+
 def get_video_fps(input_path: str | Path) -> float | None:
     meta = get_video_metadata(input_path)
     return meta.video.fps if meta.success and meta.video else None
@@ -247,7 +248,7 @@ if __name__ == "__main__":
 
     # print(result)
 
-    from motion_qc.utils.files import find_files
+    from mtx_qa.utils.files import find_files
 
     SUFFIXES = [".mp4", ".avi", ".mkv", ".mov", ".wmv", ".flv", ".webm"]
     filter_rules = FilterRules(min_width=720, min_height=720, min_duration=4.9, max_duration=21.1)

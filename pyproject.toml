@@ -11,13 +11,14 @@ dependencies = [
     "dotenv>=0.9.9",
     "loguru>=0.7.3",
     "minio>=7.2.20",
-    "nonone>=0.1.2",
+    "nonone>=0.1.10",
     "openai>=2.32.0",
     "opencv-python>=4.13.0.92",
     "polars>=1.40.1",
     "pydantic>=2.13.3",
     "rich>=15.0.0",
     "send2trash>=2.1.0",
+    "sqlmodel>=0.0.38",
 ]
 
 [project.scripts]

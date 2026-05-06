@@ -1,7 +1,7 @@
 
 from datetime import datetime
 
-from vlm_xd.db.schema import BatchTask, TaskStatus
+from mtx_qa.db.schema import BatchTask, TaskStatus
 
 
 class TaskStateMachine:

@@ -6,8 +6,8 @@ from loguru import logger
 from rich import print as rprint
 from sqlmodel import Session, desc, select
 
-from vlm_xd.db.schema import BatchTask, TaskStage, TaskStatus
-from vlm_xd.db.state_machine import TaskStateMachine
+from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
+from mtx_qa.db.state_machine import TaskStateMachine
 
 
 class TaskManager:

@@ -4,9 +4,9 @@ from sqlmodel import SQLModel, Field, Column
 from sqlalchemy import JSON
 
 class TaskStage(str, Enum):  # 阶段
-    FILTER = "FILTER"
-    VLM = "VLM"
-    POST_PROCESS = "POST_PROCESS"
+    META = "META"  # 元数据检查
+    SAMPLE = "SAMPLE"  # 抽帧采样
+    VLM = "VLM"    # VLM 检测
 
 class TaskStatus(str, Enum):  # 每个阶段经历的状态
     PENDING = "PENDING"       # 待处理 (刚注册进来的, 等待运行)
@@ -19,8 +19,10 @@ class TaskStatus(str, Enum):  # 每个阶段经历的状态
     FAILED = "FAILED"         # 彻底失败 (重试超限或致命错误，生命周期结束)
     CANCELED = "CANCELED"     # 已取消 (外部介入终止任务, 生命周期结束)
 
+
 def init_stage_status() -> dict[str, str]:
     return {stage.value: TaskStatus.PENDING.value for stage in TaskStage}
+
 
 class BatchTask(SQLModel, table=True):
     __tablename__ = "batch_tasks" # type: ignore
@@ -42,19 +44,19 @@ class BatchTask(SQLModel, table=True):
     next_retry_at: datetime | None = Field(default=None, index=True)  # 可选, 需要指数退避重试时记录, 下一次运行时间
     
     ## 状态类, 运行时更新
-    stage: TaskStage = Field(default=TaskStage.FILTER, index=True)  # 当前阶段, 由 worker 在处理时更新
+    stage: TaskStage = Field(default=TaskStage.META, index=True)  # 当前阶段, 由 worker 在处理时更新
     status: TaskStatus = Field(default=TaskStatus.PENDING, index=True)  # 当前阶段运行的状态
     retries: int = Field(default=0)      # 当前阶段运行失败的次数
     max_retries: int = Field(default=3)  # 最大重试次数, 可选实现, 超过后状态转为 FAILED
     
     ## 数据存档, 主要存档任务数据到 JSON, 不推荐用做条件判断等
-    stage_status: dict[str, object] = Field(   # 预填充各阶段状态, 例如 {"FILTER": "PENDING", "VLM": "PENDING"}
+    stage_status: dict[str, str] = Field(   # 预填充各阶段状态, 例如 {"META": "PENDING", "VLM": "PENDING"}
         default_factory=init_stage_status, sa_column=Column(JSON)
     )
     
-    # 严格只存成功结果, 例如 {"FILTER": {...}, "VLM": {...}}
-    results: dict[str, object] = Field(default_factory=dict, sa_column=Column(JSON))
+    # 严格只存成功结果, 例如 {"META": {...}, "VLM": {...}}
+    results: dict[str, dict] = Field(default_factory=dict, sa_column=Column(JSON))
     
-    # 严格只存报错信息, 例如 {"VLM": "ConnectTimeout...", "FILTER": "视频文件损坏"}
-    errors: dict[str, object] = Field(default_factory=dict, sa_column=Column(JSON))  # 存各阶段报错信息
+    # 严格只存报错信息, 例如 {"VLM": "ConnectTimeout...", "META": "视频文件损坏"}
+    errors: dict[str, dict] = Field(default_factory=dict, sa_column=Column(JSON))  # 存各阶段报错信息
 
