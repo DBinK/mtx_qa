@@ -1,4 +1,6 @@
 
+import time
+
 from rich import print as rprint
 
 from mtx_qa.media.metadata import FilterRules
@@ -8,8 +10,13 @@ from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import TaskStage
 from mtx_qa.vlm.config import ModelID
 
+from mtx_qa.db.fsm import TaskStateMachine as fsm
+from mtx_qa.db.pipeline import Pipeline
+
+from mtx_qa.utils.parallel import parallel_map
 
 tm = TaskManager()
+pipeline = Pipeline()
 
 task_params = {
     
@@ -30,14 +37,28 @@ task_params = {
     },
 }
 
-src_dir = "/data/source/test_n100/1_Fight2_1148_n51/"
-# src_dir = "/data/source/test_n100/1_Fight3_1024_n49/"
+# src_dir = "/data/source/test_n100/1_Fight2_1148_n51/"
+# # src_dir = "/data/source/test_n100/1_Fight3_1024_n49/"
 
-paths = find_files(src_dir, suffixes=[".mp4", ".avi", ".mov"])
-rprint(paths[:3])
+# paths = find_files(src_dir, suffixes=[".mp4", ".avi", ".mov"])
+# rprint(paths[:3])
 
-register_id = tm.register_batch(
-    file_paths=paths, 
-    task_params=task_params, 
-    batch_note="测试任务"
-)
+# register_id = tm.register_batch(
+#     file_paths=paths, 
+#     task_params=task_params, 
+#     batch_note="测试任务"
+# )
+
+register_id = tm.get_last_batch_id()
+
+while True:
+    tasks = tm.query_tasks(batch_id=register_id, status=fsm.WAITING)
+    
+    print(f"开始处理任务 {len(tasks)}")
+
+    for task in tasks:
+        rprint(task)
+        pipeline.run(task)
+
+    print("处理完成")
+    time.sleep(1)

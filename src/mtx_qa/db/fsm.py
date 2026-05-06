@@ -2,6 +2,7 @@ from datetime import datetime
 
 from mtx_qa.db.schema import BatchTask, TaskStatus
 
+from rich import print as rprint
 
 class TaskStateMachine:
     """任务状态机"""
@@ -16,6 +17,7 @@ class TaskStateMachine:
         TaskStatus.PENDING: {TaskStatus.PROCESSING, TaskStatus.CANCELED},
         TaskStatus.RETRY: {TaskStatus.PROCESSING, TaskStatus.CANCELED},
         TaskStatus.PROCESSING: {TaskStatus.SUCCESS, TaskStatus.FAILED, TaskStatus.CANCELED},
+        TaskStatus.SUCCESS: {TaskStatus.PENDING, TaskStatus.PROCESSING},  # 继续处理下一阶段
     }
 
     @classmethod

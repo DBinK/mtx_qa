@@ -8,6 +8,7 @@ from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
 from mtx_qa.db.engine import create_session
 from mtx_qa.db.fsm import TaskStateMachine as fsm
 
+from rich import print as rprint
 
 class TaskManager:
     def __init__(self, session: Session = create_session()) -> None:
@@ -76,7 +77,7 @@ class TaskManager:
         self.session.commit()
         self.session.refresh(task)
 
-    def change_status(self, task: BatchTask, status: TaskStatus, persist: bool = True):
+    def trans_status(self, task: BatchTask, status: TaskStatus, persist: bool = True):
         fsm.trans(task, status)
         if persist:  # 持久化
             self.persist_task(task)
@@ -93,7 +94,7 @@ class TaskManager:
     ):
         """更新任务阶段状态到数据库"""
         if status is not None:
-            self.change_status(task, status, False)
+            self.trans_status(task, status, False)
 
         task.stage = stage if stage is not None else task.stage
         task.stage_status[task.stage] = task.status
