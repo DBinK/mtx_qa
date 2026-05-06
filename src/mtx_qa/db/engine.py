@@ -26,3 +26,8 @@ def get_session():
     with Session(engine) as session:
         init_db()
         yield session
+
+def create_session() -> Session:
+    """直接创建并返回一个 Session 对象，调用者负责管理其生命周期"""
+    init_db()
+    return Session(engine)

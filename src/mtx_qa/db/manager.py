@@ -2,17 +2,15 @@ import time
 from pathlib import Path
 
 from mtx_qa.utils.log import logger
-from sqlmodel import Session, desc, select
+from sqlmodel import Session, col, desc, select
 
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
-from mtx_qa.db.engine import get_session
+from mtx_qa.db.engine import create_session
 from mtx_qa.db.fsm import TaskStateMachine as fsm
-# 全局 session 实例, 作为默认参数
-with get_session() as session:
-    SESSION = session
+
 
 class TaskManager:
-    def __init__(self, session: Session = SESSION) -> None:
+    def __init__(self, session: Session = create_session()) -> None:
         self.session = session
 
     def register_batch(
@@ -56,24 +54,22 @@ class TaskManager:
     def query_tasks(
         self,
         batch_id: int | None = None,
-        stage: TaskStage | None = None,
-        status: TaskStatus | None = None
+        stage: set[TaskStage] | None = None,
+        status: set[TaskStatus] | None = None,
     ) -> list[BatchTask]:
-        """
-        灵活查询任务列表
-        """
         statement = select(BatchTask)
-        
+
         if batch_id is not None:
             statement = statement.where(BatchTask.batch_id == batch_id)
-        if stage is not None:
-            statement = statement.where(BatchTask.stage == stage)
-        if status is not None:
-            statement = statement.where(BatchTask.status == status)
-            
+
+        if stage:
+            statement = statement.where(col(BatchTask.stage).in_(stage))
+
+        if status:
+            statement = statement.where(col(BatchTask.status).in_(status))
+
         return list(self.session.exec(statement).all())
-
-
+        
     def persist_task(self, task: BatchTask):
         """更新任务到数据库"""
         self.session.add(task)
@@ -81,7 +77,7 @@ class TaskManager:
         self.session.refresh(task)
 
     def change_status(self, task: BatchTask, status: TaskStatus, persist: bool = True):
-        TaskStateMachine.trans(task, status)
+        fsm.trans(task, status)
         if persist:  # 持久化
             self.persist_task(task)
 
