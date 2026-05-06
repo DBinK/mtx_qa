@@ -33,6 +33,7 @@ msgs = build_messages(img_b64_list)
 
 # 发送消息
 ret_chat = chatbot.chat_with_messages(msgs)
+rprint(ret_chat)
 
 # 从文本中提取 JSON 部分 (可选)
 ret_json = chatbot.extract_json(ret_chat.unwrap_or(""))

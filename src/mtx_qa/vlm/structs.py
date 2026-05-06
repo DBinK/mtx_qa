@@ -21,7 +21,7 @@ class Problem(str, Enum):
 
 class FrameCheckResult(BaseModel):
     """视频帧质检结果"""
-    path: str
+    # path: str
     passed: Literal["pass", "fail"]
     problems: Optional[List[Problem]] = None
     comment: str | None = None

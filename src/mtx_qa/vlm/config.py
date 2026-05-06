@@ -23,7 +23,7 @@ DASHSCOPE_API_KEY = os.getenv("DASHSCOPE_API_KEY")
 
 # ===== 常量 =====
 ALIYUN_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
-LMS_BASE_URL = "http://127.0.0.1:12345/v1"
+LMS_BASE_URL = "http://127.0.0.1:1234/v1"
 
 
 # ===== 配置 =====
@@ -51,26 +51,6 @@ _configs: dict[ModelID, ModelCfg] = {
         api_key="sk-synapath519ext2025",
         base_url="http://127.0.0.1:18434/v1",
     ),
-    # "ucloud": {
-    #     "model": "Qwen/Qwen3.5-35B-A3B-FP8",
-    #     "api_key": "any_string",
-    #     "base_url": UCLOUD_BASE_URL,
-    # },
-    # "lms": {
-    #     "model": "qwen3.5-35b-a3b-uncensored-hauhaucs-aggressive",
-    #     # "model": "qwen/qwen3.5-35b-a3b",
-    #     "api_key": "any_string",
-    #     # "base_url": "http://10.60.93.217:1234/v1",
-    #     "base_url": "http://127.0.0.1:1234/v1",
-    # },
-    # "vllm": {
-    #     "model": "qwen3.5-27b",
-    #     "api_key": VLLM_API_KEY,
-    #     "base_url": "http://127.0.0.1:19434/v1",
-    #     # "model": "qwen3.5-35b",
-    #     # "api_key": VLLM_API_KEY,
-    #     # "base_url": "http://127.0.0.1:18434/v1",
-    # }
 }
  
  
