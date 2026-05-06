@@ -15,13 +15,13 @@ from mtx_qa.vlm.structs import FrameCheckResult
 # 全局任务管理器实例
 MANAGER = TaskManager()
 
-class StageRunner:
+class StageWorker:
     manager = MANAGER
     def run(self, task: BatchTask):
         raise NotImplementedError
 
 
-class MetaFilter(StageRunner):
+class MetaFilter(StageWorker):
     def run(self, task: BatchTask):
         assert task.file_path is not None, "file_path is None"  # 已经在外部检查
 
@@ -55,7 +55,7 @@ class MetaFilter(StageRunner):
 #     # "interval_sec": 1.0,
 # }
 
-class VLMCheck(StageRunner):
+class VLMCheck(StageWorker):
     def run(self, task: BatchTask):
         assert task.file_path is not None, "file_path is None"  # 已经在外部检查
         
@@ -105,10 +105,10 @@ class VLMCheck(StageRunner):
         )
     
 
-class Worker():
+class Pipeline():
     def __init__(self, manager: TaskManager = MANAGER):
         self.manager = manager
-        self.runners: dict[TaskStage, StageRunner] = {
+        self.runners: dict[TaskStage, StageWorker] = {
             TaskStage.META: MetaFilter(),
             TaskStage.VLM: VLMCheck(),
         }
