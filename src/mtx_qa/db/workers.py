@@ -100,10 +100,12 @@ class VLMCheck(StageWorker):
             return
 
         check_result = FrameCheckResult.from_json(ret_json.unwrap())
+        results_dict = check_result.model_dump()
+        rprint(results_dict)
         self.manager.update_task(
             task,
             status=TaskStatus.SUCCESS,
-            results=check_result.model_dump(mode="json"),
+            results=results_dict,
         )
         logger.success(f"VLM 检查成功: {vid_path.name} {check_result.comment}")
 

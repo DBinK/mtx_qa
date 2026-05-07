@@ -55,7 +55,6 @@ assert register_id is not None
 
 tm.resume_batch(register_id)
 
-while True:
 
     # tasks = tm.query_tasks(register_id)
     # task = tasks[0]
@@ -63,7 +62,9 @@ while True:
     # tm.update_task(task, TaskStatus.CANCELED, TaskStage.VLM, unsafe=True)
 
     # rprint(task)
-    # breakpoint()
+    # breakpoi
+    
+while True:
 
     tasks = tm.query_runnable_tasks(
         cur_stage=TaskStage.META,

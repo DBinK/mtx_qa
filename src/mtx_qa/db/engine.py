@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from sqlmodel import SQLModel, create_engine, Session
@@ -14,6 +15,7 @@ engine = create_engine(
     echo=False,
     # echo=True,
     # connect_args={"check_same_thread": False},  # 多线程 worker 必备
+    json_serializer=lambda obj: json.dumps(obj, ensure_ascii=False)
 )
 
 def init_db():
