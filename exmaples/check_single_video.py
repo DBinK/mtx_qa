@@ -9,7 +9,7 @@ from mtx_qa.vlm.config import ModelID, get_config
 from mtx_qa.vlm.prompt import build_messages
 from mtx_qa.vlm.structs import FrameCheckResult
 
-chatbot = ChatBot(get_config(ModelID.VLLM), silent=True)
+chatbot = ChatBot(get_config(ModelID.ALIYUN), silent=True)
 meta_rules = FilterRules(
     min_width=720,
     min_height=720,

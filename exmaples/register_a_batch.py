@@ -54,33 +54,20 @@ register_id = tm.get_last_batch_id()
 # )
 
 
+while True:
 
-# pipeline.run(tasks[0], TaskStage.META)
+    tasks = tm.query_runnable_tasks(
+        cur_stage=TaskStage.VLM,
+        prev_stage=TaskStage.META,
+        batch_id=register_id,    # 批次ID
+    )
 
-tasks = tm.query_stage_status(
-    require={
-        TaskStage.META: {
-            TaskStatus.SUCCESS
-        }
-    },
-    batch_id=register_id,
-)
-print(f"开始处理任务 {len(tasks)}")
-rprint(tasks[0])
+    print(f"开始处理任务 {len(tasks)}")
 
-# while True:
+    for task in tasks:
+        rprint(f"处理任务 {task.task_id} {task.file_path}")
+        pipeline.run(task, TaskStage.VLM)
+        rprint(task.task_id, task.stage_status)
 
-#     tasks = tm.query_runnable_tasks(
-#         cur_stage=TaskStage.VLM,
-#         prev_stage=TaskStage.META,
-#         batch_id=register_id,    # 批次ID
-#     )
-
-#     print(f"开始处理任务 {len(tasks)}")
-
-#     for task in tasks:
-#         pipeline.run(task, TaskStage.VLM)
-#         rprint(task.task_id, task.stage_status)
-
-#     print("处理完成")
-#     time.sleep(1)
+    print("处理完成")
+    time.sleep(1)

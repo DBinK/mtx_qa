@@ -41,12 +41,13 @@ class Pipeline():
             # 开始运行步骤
             runner.run(task)
 
-            # 如果还能重试, 就标记为重试等待中
+            # 如果失败了，但还能重试, 就标记为重试等待中
             if task.status == TaskStatus.FAILED and task.retries < task.max_retries:
                 self.manager.trans_status(task, TaskStatus.RETRY)
 
             self.manager.persist_task(task)
 
+        # 捕获任何异常， 标记为FAILED
         except Exception as e:
             self.manager.update_task(
                 task, status=TaskStatus.FAILED, errors={"msg": str(e)}
