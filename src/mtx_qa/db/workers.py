@@ -1,11 +1,10 @@
-from datetime import datetime
+
+from rich import print as rprint
 
 from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
-
 from mtx_qa.media.metadata import FilterRules, video_filter
 from mtx_qa.media.sample import extract_frames
-
 from mtx_qa.vlm.b64 import cv2_list_to_base64
 from mtx_qa.vlm.chatbot import ChatBot
 from mtx_qa.vlm.config import get_config

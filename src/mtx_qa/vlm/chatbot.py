@@ -202,8 +202,9 @@ class ChatBot:
 if __name__ == "__main__":
     from mtx_qa.vlm.config import get_config, ModelID
 
-    bot = ChatBot(get_config(ModelID.LMS))
-    # bot = ChatBot(get_config(ModelID.VLLM))
+    # bot = ChatBot(get_config(ModelID.LMS))
+    bot = ChatBot(get_config(ModelID.VLLM))
+    # bot = ChatBot(get_config(ModelID.GO))
     
     # 使用 Result 接口的最佳实践
     res = bot.chat("你好")

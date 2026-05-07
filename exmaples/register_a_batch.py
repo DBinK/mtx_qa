@@ -7,7 +7,7 @@ from mtx_qa.media.metadata import FilterRules
 from mtx_qa.utils.files import find_files
 
 from mtx_qa.db.manager import TaskManager
-from mtx_qa.db.schema import TaskStage
+from mtx_qa.db.schema import TaskStage, TaskStatus
 from mtx_qa.vlm.config import ModelID
 
 from mtx_qa.db.fsm import TaskStateMachine as fsm
@@ -30,12 +30,16 @@ task_params = {
     ).model_dump(),
 
     TaskStage.VLM: {
-        "model_id": ModelID.ALIYUN,
+        "model_id": ModelID.VLLM,
         "max_width": 720,
         "num_frames": 5,
         # "interval_sec": 1.0,
     },
 }
+
+
+register_id = tm.get_last_batch_id()
+
 
 # src_dir = "/data/source/test_n100/1_Fight2_1148_n51/"
 # # src_dir = "/data/source/test_n100/1_Fight3_1024_n49/"
@@ -49,16 +53,23 @@ task_params = {
 #     batch_note="测试任务"
 # )
 
-register_id = tm.get_last_batch_id()
+
+
+# pipeline.run(tasks[0], TaskStage.META)
 
 while True:
-    tasks = tm.query_tasks(batch_id=register_id, status=fsm.WAITING)
     
+    tasks = tm.query_tasks(
+        batch_id=register_id,    # 批次ID
+        stage={TaskStage.META},  # 阶段
+        status=fsm.WAITING       # 状态
+    )
+
     print(f"开始处理任务 {len(tasks)}")
 
     for task in tasks:
-        rprint(task)
-        pipeline.run(task)
+        pipeline.run(task, TaskStage.META)
+        rprint(task.task_id, task.stage_status)
 
     print("处理完成")
     time.sleep(1)

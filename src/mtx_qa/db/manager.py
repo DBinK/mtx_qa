@@ -97,7 +97,7 @@ class TaskManager:
             self.trans_status(task, status, False)
 
         task.stage = stage if stage is not None else task.stage
-        task.stage_status[task.stage] = task.status
+        # task.stage_status[task.stage] = task.status
 
         if results is not None:
             task.results.update({task.stage: results})

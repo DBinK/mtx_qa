@@ -37,11 +37,9 @@ class Pipeline():
 
             # 标记为处理中
             self.manager.trans_status(task, TaskStatus.PROCESSING)
-            breakpoint()
 
             # 开始运行步骤
             runner.run(task)
-            breakpoint()
 
             # 如果还能重试, 就标记为重试等待中
             if task.status == TaskStatus.FAILED and task.retries < task.max_retries:

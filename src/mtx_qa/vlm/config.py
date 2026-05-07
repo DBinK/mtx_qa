@@ -20,6 +20,9 @@ class ModelCfg:
 
 # ===== 环境变量 =====
 DASHSCOPE_API_KEY = os.getenv("DASHSCOPE_API_KEY")
+GO_KEY = os.getenv("GO_KEY")
+
+assert GO_KEY is not None  #  "GO_KEY is None"
 
 # ===== 常量 =====
 ALIYUN_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
@@ -31,6 +34,7 @@ class ModelID(str, Enum):
     ALIYUN = "ALIYUN"
     LMS = "LMS"
     VLLM = "VLLM"
+    GO = "GO"
 
 _configs: dict[ModelID, ModelCfg] = {
     ModelID.ALIYUN: ModelCfg(
@@ -51,6 +55,11 @@ _configs: dict[ModelID, ModelCfg] = {
         api_key="sk-synapath519ext2025",
         base_url="http://127.0.0.1:18434/v1",
     ),
+    ModelID.GO: ModelCfg(
+        model="qwen3.6-plus",
+        api_key=GO_KEY,
+        base_url="https://opencode.ai/zen/go/v1",
+    )
 }
  
  
