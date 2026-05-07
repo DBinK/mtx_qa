@@ -43,6 +43,7 @@ class TaskStateMachine:
 
         now = datetime.now()
         task.status = new_status
+        task.stage_status[task.stage] = task.status
         task.updated_at = now
 
         # 记录开始时间：进入工作状态且尚未记录开始时

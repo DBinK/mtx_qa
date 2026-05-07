@@ -12,6 +12,7 @@ DB_URL = f"sqlite:///{DB_PATH}"
 engine = create_engine(
     DB_URL,
     echo=False,
+    # echo=True,
     # connect_args={"check_same_thread": False},  # 多线程 worker 必备
 )
 
