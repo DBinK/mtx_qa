@@ -42,7 +42,7 @@ while True:
     print(f"开始处理 {len(tasks)} 个 {tasks[0].stage} 任务")
 
     for task in tasks:
-        rprint(f"处理 {task.stage} 任务 {task.task_id} '{Path(task.file_path).name}'")
+        rprint(f"处理 {task.stage} 任务 {task.task_id} '{Path(task.file_path).name}'") 
         pipeline.run(task, TaskStage.META)
 
 
@@ -55,7 +55,7 @@ while True:
     print(f"开始处理 {len(tasks)} 个 {tasks[0].stage} 任务")
 
     for task in tasks:
-        rprint(f"处理 {task.stage} 任务 {task.task_id} '{Path(task.file_path).name}'")
+        rprint(f"处理 {task.stage} 任务 {task.task_id} '{Path(task.file_path).name}'") 
         pipeline.run(task, TaskStage.VLM)
 
     print(f"{datetime.now()} 处理完成, 等待补充任务... ")

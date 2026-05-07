@@ -33,7 +33,7 @@ class BatchTask(SQLModel, table=True):
     batch_note: str | None = Field(default=None, index=True)       # 批次 标记, 例如处理对象名称, 批次名称等, 便于查询和调试
     pipe_ver: str = Field(default="v0.1.0")   # 本次处理算法的版本号
     task_id: int | None = Field(default=None, primary_key=True)  # 任务ID
-    file_path: str | None = Field(index=True)        # 处理对象的文件路径, 例如视频文件路径, 采样帧文件夹路径等, 便于查询和调试
+    file_path: str = Field(default="", index=True)        # 处理对象的文件路径, 例如视频文件路径, 采样帧文件夹路径等, 便于查询和调试
     priority: int = Field(default=0)          # 优先级, 值越小优先级越高, 可选实现
     task_params: dict[str, dict] = Field(default_factory=dict, sa_column=Column(JSON))  # 运行各阶段所需参数
     

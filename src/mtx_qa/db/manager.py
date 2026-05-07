@@ -2,7 +2,7 @@ import time
 from pathlib import Path
 
 from mtx_qa.utils.log import logger
-from sqlmodel import Session, String, cast, col, desc, select
+from sqlmodel import Session, cast, col, desc, select
 
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
 from mtx_qa.db.engine import create_session
