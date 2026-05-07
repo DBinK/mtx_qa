@@ -30,7 +30,7 @@ task_params = {
     ).model_dump(),
 
     TaskStage.VLM: {
-        "model_id": ModelID.VLLM,
+        "model_id": ModelID.ALIYUN,
         "max_width": 720,
         "num_frames": 5,
         # "interval_sec": 1.0,
@@ -41,20 +41,32 @@ task_params = {
 register_id = tm.get_last_batch_id()
 
 
-# src_dir = "/data/source/test_n100/1_Fight2_1148_n51/"
-# # src_dir = "/data/source/test_n100/1_Fight3_1024_n49/"
+src_dir = "/data/source/test_n100/1_Fight2_1148_n51/"
+# src_dir = "/data/source/test_n100/1_Fight3_1024_n49/"
 
-# paths = find_files(src_dir, suffixes=[".mp4", ".avi", ".mov"])
-# rprint(paths[:3])
+paths = find_files(src_dir, suffixes=[".mp4", ".avi", ".mov"])
+rprint(paths[:3])
 
-# register_id = tm.register_batch(
-#     file_paths=paths, 
-#     task_params=task_params, 
-#     batch_note="测试任务"
-# )
+register_id = tm.register_batch(
+    file_paths=paths, 
+    task_params=task_params, 
+    batch_note="测试任务"
+)
 
 
 while True:
+
+    tasks = tm.query_runnable_tasks(
+        cur_stage=TaskStage.META,
+        batch_id=register_id,    # 批次ID
+    )
+    print(f"开始处理 META 阶段任务 {len(tasks)}")
+
+    for task in tasks:
+        rprint(f"处理任务 {task.task_id} {task.file_path}")
+        pipeline.run(task, TaskStage.META)
+        rprint(task.task_id, task.stage_status)
+
 
     tasks = tm.query_runnable_tasks(
         cur_stage=TaskStage.VLM,
@@ -62,7 +74,7 @@ while True:
         batch_id=register_id,    # 批次ID
     )
 
-    print(f"开始处理任务 {len(tasks)}")
+    print(f"开始处理 VLM 任务 {len(tasks)}")
 
     for task in tasks:
         rprint(f"处理任务 {task.task_id} {task.file_path}")
