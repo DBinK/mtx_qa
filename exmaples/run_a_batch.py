@@ -1,4 +1,6 @@
 
+from pathlib import Path
+from datetime import datetime
 import time
 
 from rich import print as rprint
@@ -36,10 +38,11 @@ while True:
         cur_stage=TaskStage.META,
         batch_id=batch_id,    # 批次ID
     )
-    print(f"开始处理 META 阶段任务 {len(tasks)}")
+    
+    print(f"开始处理 {len(tasks)} 个 {tasks[0].stage} 任务")
 
     for task in tasks:
-        rprint(f"处理任务 {task.task_id} {task.file_path}")
+        rprint(f"处理 {task.stage} 任务 {task.task_id} '{Path(task.file_path).name}'")
         pipeline.run(task, TaskStage.META)
 
 
@@ -49,11 +52,11 @@ while True:
         batch_id=batch_id,    # 批次ID
     )
 
-    print(f"开始处理 VLM 任务 {len(tasks)}")
+    print(f"开始处理 {len(tasks)} 个 {tasks[0].stage} 任务")
 
     for task in tasks:
-        rprint(f"处理任务 {task.task_id} {task.file_path}")
+        rprint(f"处理 {task.stage} 任务 {task.task_id} '{Path(task.file_path).name}'")
         pipeline.run(task, TaskStage.VLM)
 
-    print("处理完成, 等待补充任务")
+    print(f"{datetime.now()} 处理完成, 等待补充任务... ")
     time.sleep(1)

@@ -19,23 +19,6 @@ class TaskStateMachine:
         TaskStatus.PROCESSING: {TaskStatus.SUCCESS, TaskStatus.FAILED, TaskStatus.CANCELED},
         TaskStatus.SUCCESS: {TaskStatus.PENDING, TaskStatus.PROCESSING},  # 继续处理下一阶段
     }
-
-    @classmethod
-    def is_waiting(cls, status: TaskStatus) -> bool:
-        return status in cls.WAITING
-
-    @classmethod
-    def is_working(cls, status: TaskStatus) -> bool:
-        return status in cls.WORKING
-
-    @classmethod
-    def is_done(cls, status: TaskStatus) -> bool:
-        return status in cls.DONE
-
-    @classmethod
-    def can_trans(cls, cur: TaskStatus, nxt: TaskStatus) -> bool:
-        return nxt in cls.TRANS.get(cur, set())
-
     @classmethod
     def trans(cls, task: BatchTask, new_status: TaskStatus) -> None:
         if not cls.can_trans(task.status, new_status):
@@ -86,3 +69,19 @@ class TaskStateMachine:
         # 增加重试次数：进入重试状态
         if new_status == TaskStatus.RETRY:
             task.retries += 1
+
+    @classmethod
+    def is_waiting(cls, status: TaskStatus) -> bool:
+        return status in cls.WAITING
+
+    @classmethod
+    def is_working(cls, status: TaskStatus) -> bool:
+        return status in cls.WORKING
+
+    @classmethod
+    def is_done(cls, status: TaskStatus) -> bool:
+        return status in cls.DONE
+
+    @classmethod
+    def can_trans(cls, cur: TaskStatus, nxt: TaskStatus) -> bool:
+        return nxt in cls.TRANS.get(cur, set())
