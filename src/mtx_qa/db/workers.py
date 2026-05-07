@@ -101,7 +101,6 @@ class VLMCheck(StageWorker):
 
         check_result = FrameCheckResult.from_json(ret_json.unwrap())
         results_dict = check_result.model_dump()
-        rprint(results_dict)
         self.manager.update_task(
             task,
             status=TaskStatus.SUCCESS,

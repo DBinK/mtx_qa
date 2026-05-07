@@ -180,7 +180,7 @@ class TaskManager:
         logger.info(f"成功删除批次 {batch_id}")
     
 
-    def resume_batch(self, batch_id: int, resume_failed: bool = False, resume_canceled: bool = False):
+    def resume_batch(self, batch_id: int | None, resume_failed: bool = False, resume_canceled: bool = False):
         """恢复中断的批次"""
         st = TaskStatus
         # 把正在处理的任务恢复等待处理

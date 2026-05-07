@@ -14,7 +14,7 @@ engine = create_engine(
     DB_URL,
     echo=False,
     # echo=True,
-    # connect_args={"check_same_thread": False},  # 多线程 worker 必备
+    connect_args={"check_same_thread": False, "timeout": 30},  # 允许多线程访问
     json_serializer=lambda obj: json.dumps(obj, ensure_ascii=False)
 )
 
