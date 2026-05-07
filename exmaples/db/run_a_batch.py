@@ -6,19 +6,17 @@ import time
 from rich import print as rprint
 
 from mtx_qa.db.manager import TaskManager
-from mtx_qa.db.pipeline import Pipeline
 from mtx_qa.db.schema import TaskStage
-from mtx_qa.db.workers import MetaFilter, StageWorker, VLMCheck
+
+from mtx_qa.db.custom_workers.vlm_qc import MetaFilter, VLMCheck
 
 # 定义全局 Pipeline
-WORKERS: dict[TaskStage, StageWorker] = {
-    TaskStage.META: MetaFilter(),
-    TaskStage.VLM: VLMCheck(),
-}
 
 # 初始化全局对象
 tm = TaskManager()
-pipeline = Pipeline(tm, WORKERS)
+
+meta_filter = MetaFilter()
+vlm_check = VLMCheck()
 
 # batch_id = tm.get_last_batch_id()
 
@@ -43,7 +41,7 @@ while True:
 
     for task in tasks:
         rprint(f"处理 {task.stage} 任务 {task.task_id} '{Path(task.file_path).name}'") 
-        pipeline.run(task, TaskStage.META)
+        meta_filter.run(task)
 
 
     tasks = tm.query_runnable_tasks(
@@ -56,7 +54,7 @@ while True:
 
     for task in tasks:
         rprint(f"处理 {task.stage} 任务 {task.task_id} '{Path(task.file_path).name}'") 
-        pipeline.run(task, TaskStage.VLM)
+        vlm_check.run(task)
 
     print(f"{datetime.now()} 处理完成, 等待补充任务... ")
     time.sleep(1)
