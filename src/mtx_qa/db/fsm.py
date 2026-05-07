@@ -57,3 +57,32 @@ class TaskStateMachine:
         # 增加重试次数：进入重试状态
         if new_status == TaskStatus.RETRY:
             task.retries += 1
+
+    @classmethod
+    def unsafe_trans(cls, task: BatchTask, new_status: TaskStatus) -> None:
+        """不安全的状态转换，用于任务恢复等特殊场景"""
+        # 允许从任何状态转换到新状态，但需要确保目标状态是有效的
+        if new_status not in (cls.WAITING | cls.WORKING | cls.DONE):
+            raise ValueError(f"无效的目标状态: {new_status}")
+        
+        now = datetime.now()
+        old_status = task.status
+        task.status = new_status
+        task.stage_status[task.stage.value] = task.status.value
+        task.updated_at = now
+
+        # 如果从终态恢复到工作状态，清除结束时间
+        if cls.is_done(old_status) and not cls.is_done(new_status):
+            task.ended_at = None
+        
+        # 记录开始时间：进入工作状态且尚未记录开始时
+        if new_status == TaskStatus.PROCESSING and task.started_at is None:
+            task.started_at = now
+
+        # 记录结束时间：进入终态
+        if cls.is_done(new_status):
+            task.ended_at = now
+
+        # 增加重试次数：进入重试状态
+        if new_status == TaskStatus.RETRY:
+            task.retries += 1

@@ -145,14 +145,18 @@ class TaskManager:
         *,
         results: dict | None = None,  
         errors: dict | None = None,   
-        persist: bool = True  # 是否持久化到数据库
+        persist: bool = True,  # 是否持久化到数据库
+        unsafe: bool = False,
     ):
         """更新任务阶段状态到数据库"""
-        if status is not None:
-            self.trans_status(task, status, False)
 
         task.stage = stage if stage is not None else task.stage
-        # task.stage_status[task.stage] = task.status
+
+        if status is not None:
+            if unsafe:
+                fsm.unsafe_trans(task, status)
+            else:
+                fsm.trans(task, status)
 
         if results is not None:
             task.results.update({task.stage: results})
@@ -162,7 +166,7 @@ class TaskManager:
 
         if persist:  # 持久化
             self.persist_task(task)
-    
+
     def delete_batch(self, batch_id: int):
         """删除批次"""
         text = input(f"确定要删除批次 {batch_id} 吗? (y/n)")
@@ -174,3 +178,30 @@ class TaskManager:
             self.session.delete(task)
         self.session.commit()
         logger.info(f"成功删除批次 {batch_id}")
+    
+
+    def resume_batch(self, batch_id: int, resume_failed: bool = False, resume_canceled: bool = False):
+        """恢复中断的批次"""
+        st = TaskStatus
+        # 把正在处理的任务恢复等待处理
+        working_tasks = self.query_tasks(batch_id, status=fsm.WORKING)
+        for task in working_tasks:
+            fsm.unsafe_trans(task, st.PENDING)
+        logger.info(f"恢复了 {len(working_tasks)} 个正在处理的任务为 PENDING 状态")
+        self.session.commit()
+
+        # 把失败任务恢复为等待处理
+        if resume_failed:
+            failed_tasks = self.query_tasks(batch_id, status={st.FAILED})
+            for task in failed_tasks:
+                fsm.unsafe_trans(task, st.PENDING)
+            logger.info(f"恢复了 {len(failed_tasks)} 个 FAILED 的任务为 PENDING 状态")
+            self.session.commit()
+        
+        # 把取消的任务恢复为等待处理
+        if resume_canceled:
+            canceled_tasks = self.query_tasks(batch_id, status={st.CANCELED})
+            for task in canceled_tasks:
+                fsm.unsafe_trans(task, st.PENDING)
+            logger.info(f"恢复了 {len(canceled_tasks)} 个 CANCELED 的任务为 PENDING 状态")
+            self.session.commit()

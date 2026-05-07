@@ -1,3 +1,5 @@
+from rich import print as rprint
+
 from datetime import datetime
 
 from mtx_qa.db.manager import TaskManager
@@ -36,7 +38,7 @@ class Pipeline():
                 return
 
             # 标记为处理中
-            self.manager.trans_status(task, TaskStatus.PROCESSING)
+            self.manager.update_task(task, TaskStatus.PROCESSING, stage)
 
             # 开始运行步骤
             runner.run(task)

@@ -39,22 +39,31 @@ task_params = {
 
 
 register_id = tm.get_last_batch_id()
+assert register_id is not None 
 
+# src_dir = "/data/source/test_n100/1_Fight2_1148_n51/"
+# # src_dir = "/data/source/test_n100/1_Fight3_1024_n49/"
 
-src_dir = "/data/source/test_n100/1_Fight2_1148_n51/"
-# src_dir = "/data/source/test_n100/1_Fight3_1024_n49/"
+# paths = find_files(src_dir, suffixes=[".mp4", ".avi", ".mov"])
+# rprint(paths[:3])
 
-paths = find_files(src_dir, suffixes=[".mp4", ".avi", ".mov"])
-rprint(paths[:3])
+# register_id = tm.register_batch(
+#     file_paths=paths, 
+#     task_params=task_params, 
+#     batch_note="测试任务"
+# )
 
-register_id = tm.register_batch(
-    file_paths=paths, 
-    task_params=task_params, 
-    batch_note="测试任务"
-)
-
+tm.resume_batch(register_id)
 
 while True:
+
+    # tasks = tm.query_tasks(register_id)
+    # task = tasks[0]
+    # rprint(task)
+    # tm.update_task(task, TaskStatus.CANCELED, TaskStage.VLM, unsafe=True)
+
+    # rprint(task)
+    # breakpoint()
 
     tasks = tm.query_runnable_tasks(
         cur_stage=TaskStage.META,

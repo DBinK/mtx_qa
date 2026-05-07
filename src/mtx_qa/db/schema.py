@@ -40,10 +40,10 @@ class BatchTask(SQLModel, table=True):
     ## Worker 状态, 运行时更新
     stage: TaskStage = Field(default=TaskStage.META, index=True)  # 当前阶段, 由 worker 在处理时更新
     status: TaskStatus = Field(default=TaskStatus.PENDING, index=True)  # 当前阶段运行的状态
-    stage_status: dict[str, str] = Field(
+    stage_status: dict[str, str] = Field(  # 各阶段运行状态
         default_factory=init_stage_status,
         sa_column=Column(MutableDict.as_mutable(JSON))
-    )# 数据存档, 主要存档任务数据到 JSON, 不推荐用做条件判断等
+    )
         
     # 严格只存成功结果, 例如 {"META": {...}, "VLM": {...}}
     results: dict[str, dict] = Field(

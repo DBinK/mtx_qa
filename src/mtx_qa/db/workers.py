@@ -1,5 +1,6 @@
 
 from rich import print as rprint
+from pathlib import Path
 
 from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
@@ -51,23 +52,25 @@ class MetaFilter(StageWorker):
 class VLMCheck(StageWorker):
     def run(self, task: BatchTask):
         assert task.file_path is not None, "file_path is None"  # 已经在外部检查
+        vid_path = Path(task.file_path)
         
         # 读取参数
         params  = task.task_params[TaskStage.VLM]
         
         model_id = params["model_id"]
         config = get_config(model_id)
-        rprint(config)
         chatbot = ChatBot(config, silent=True)
 
         max_width = params.get("max_width", 720)
-        num_frames = params.get("num_frames", None)  # 注: 这两个参数只能二选一
+        num_frames = params.get("num_frames", None) 
         interval_sec = params.get("interval_sec", None)
-        
+        # 注: num_frames / interval_sec 这两个参数只能二选一
+        assert num_frames or interval_sec, "num_frames or interval_sec must be set"
+
         # 抽帧
-        logger.info(f"抽帧 {task.file_path}")
+        # logger.info(f"抽帧 {task.file_path}")
         img_cv2_list = extract_frames(
-            task.file_path,
+            vid_path,
             max_width=max_width,
             interval_sec=interval_sec,
             num_frames=num_frames,
@@ -76,14 +79,12 @@ class VLMCheck(StageWorker):
         # 构建 VLM 消息
         img_b64_list = cv2_list_to_base64(img_cv2_list)
         msgs = build_messages(img_b64_list)
-        logger.info(f"VLM 检查 {task.file_path}")
 
-        ret = chatbot.chat("你是谁")
-        logger.info(f"VLM 检查结果: {ret.unwrap_or("test")}")
-
+        # logger.info(f"VLM 检查 {vid_path.name}")
         ret_str = chatbot.chat_with_messages(msgs)
+        
         if ret_str.is_err():
-            logger.error(f"VLM 检查失败: {ret_str.unwrap_err()}")
+            logger.error(f"VLM 检查失败: {vid_path.name} {ret_str.unwrap_err()}")
             self.manager.update_task(
                 task, status=TaskStatus.FAILED, errors={"msg": ret_str.unwrap_err()}
             )
@@ -92,7 +93,7 @@ class VLMCheck(StageWorker):
         ret_json = chatbot.extract_json(ret_str.unwrap())
         
         if ret_json.is_err():
-            logger.error(f"VLM 检查失败: {ret_json.unwrap_err()}")
+            logger.error(f"VLM 检查失败: {vid_path.name} {ret_json.unwrap_err()}")
             self.manager.update_task(
                 task, status=TaskStatus.FAILED, errors={"msg": ret_json.unwrap_err()}
             )
@@ -102,8 +103,8 @@ class VLMCheck(StageWorker):
         self.manager.update_task(
             task,
             status=TaskStatus.SUCCESS,
-            results=check_result.model_dump(),
+            results=check_result.model_dump(mode="json"),
         )
-        logger.success(f"VLM 检查成功: {task.file_path}")
+        logger.success(f"VLM 检查成功: {vid_path.name} {check_result.comment}")
 
 
