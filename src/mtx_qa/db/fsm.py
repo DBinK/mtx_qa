@@ -6,23 +6,29 @@ from rich import print as rprint
 
 class TaskStateMachine:
     """任务状态机"""
+    st = TaskStatus
 
     # 状态集合
-    WAITING = {TaskStatus.PENDING, TaskStatus.RETRY}
-    WORKING = {TaskStatus.PROCESSING}
-    DONE = {TaskStatus.SUCCESS, TaskStatus.FAILED, TaskStatus.CANCELED}
+    WAITING = {st.PENDING, st.RETRY}
+    WORKING = {st.PROCESSING}
+    DONE = {st.SUCCESS, st.FAILED, st.CANCELED}
 
     # 合法转移映射
     TRANS: dict[TaskStatus, set[TaskStatus]] = {
-        TaskStatus.PENDING: {TaskStatus.PROCESSING, TaskStatus.CANCELED},
-        TaskStatus.RETRY: {TaskStatus.PROCESSING, TaskStatus.CANCELED},
-        TaskStatus.PROCESSING: {TaskStatus.SUCCESS, TaskStatus.FAILED, TaskStatus.CANCELED},
-        TaskStatus.SUCCESS: {TaskStatus.PENDING, TaskStatus.PROCESSING},  # 继续处理下一阶段
+        st.PENDING: {st.PROCESSING, st.CANCELED},             
+        st.RETRY: {st.PROCESSING, st.CANCELED},               
+        st.PROCESSING: {st.SUCCESS, st.FAILED, st.CANCELED},  # 正常处理会进入的状态
+        st.FAILED: {st.RETRY, st.CANCELED},        # 允许失败重试或者放弃
+        st.CANCELED: {st.PENDING, st.PROCESSING},  # 从取消恢复
+        st.SUCCESS: {st.PENDING, st.PROCESSING},   # 继续处理下一阶段
     }
     @classmethod
     def trans(cls, task: BatchTask, new_status: TaskStatus) -> None:
         if not cls.can_trans(task.status, new_status):
             raise ValueError(f"非法状态: {task.status} -> {new_status}")
+        
+        if new_status == cls.st.RETRY and task.retries >= task.max_retries:
+            raise ValueError(f"重试次数已达上限 ({task.retries} >= {task.max_retries})，无法进入重试状态")
 
         now = datetime.now()
         task.status = new_status
@@ -30,7 +36,7 @@ class TaskStateMachine:
         task.updated_at = now
 
         # 记录开始时间：进入工作状态且尚未记录开始时
-        if new_status == TaskStatus.PROCESSING and task.started_at is None:
+        if new_status == cls.st.PROCESSING and task.started_at is None:
             task.started_at = now
 
         # 记录结束时间：进入终态
@@ -38,7 +44,7 @@ class TaskStateMachine:
             task.ended_at = now
 
         # 增加重试次数：进入重试状态
-        if new_status == TaskStatus.RETRY:
+        if new_status == cls.st.RETRY:
             task.retries += 1
 
     @classmethod
@@ -59,7 +65,7 @@ class TaskStateMachine:
             task.ended_at = None
         
         # 记录开始时间：进入工作状态且尚未记录开始时
-        if new_status == TaskStatus.PROCESSING and task.started_at is None:
+        if new_status == cls.st.PROCESSING and task.started_at is None:
             task.started_at = now
 
         # 记录结束时间：进入终态
@@ -67,7 +73,7 @@ class TaskStateMachine:
             task.ended_at = now
 
         # 增加重试次数：进入重试状态
-        if new_status == TaskStatus.RETRY:
+        if new_status == cls.st.RETRY:
             task.retries += 1
 
     @classmethod

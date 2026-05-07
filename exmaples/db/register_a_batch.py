@@ -17,7 +17,7 @@ task_params = {
     ).model_dump(),
 
     TaskStage.VLM: {
-        "model_id": ModelID.ALIYUN,
+        "model_id": ModelID.VLLM,
         "max_width": 720,
         "num_frames": 5,
         # "interval_sec": 1.0,
@@ -25,7 +25,8 @@ task_params = {
 }
 
 
-src_dir = "/data/source/test_n100/1_Fight2_1148_n51/"
+src_dir = "/data/source/test_n100/"
+# src_dir = "/data/source/test_n100/1_Fight2_1148_n51/"
 # src_dir = "/data/source/test_n100/1_Fight3_1024_n49/"
 
 paths = find_files(src_dir, suffixes=[".mp4", ".avi", ".mov"])
@@ -35,6 +36,6 @@ tm = TaskManager()
 register_id = tm.register_batch(
     file_paths=paths, 
     task_params=task_params, 
-    batch_note="测试任务"
+    batch_note="测试100"
 )
 

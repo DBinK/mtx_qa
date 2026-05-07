@@ -17,7 +17,9 @@ from mtx_qa.vlm.structs import FrameCheckResult
 
 
 class MetaFilter(StageWorker):
+
     stage = TaskStage.META
+    
     def process(self, task: BatchTask):
         assert task.file_path is not None, "file_path is None"  # 已经在外部检查
 
@@ -46,7 +48,9 @@ class MetaFilter(StageWorker):
 
 
 class VLMCheck(StageWorker):
+
     stage = TaskStage.VLM
+
     def process(self, task: BatchTask):
         assert task.file_path is not None, "file_path is None"  # 已经在外部检查
         vid_path = Path(task.file_path)
@@ -85,7 +89,7 @@ class VLMCheck(StageWorker):
         if ret_str.is_err():
             logger.error(f"VLM 检查失败: {vid_path.name} {ret_str.unwrap_err()}")
             self.manager.update_task(
-                task, status=TaskStatus.FAILED, errors={"msg": ret_str.unwrap_err()}
+                task, status=TaskStatus.RETRY, errors={"msg": ret_str.unwrap_err()}
             )
             return
 
@@ -94,7 +98,7 @@ class VLMCheck(StageWorker):
         if ret_json.is_err():
             logger.error(f"VLM 检查失败: {vid_path.name} {ret_json.unwrap_err()}")
             self.manager.update_task(
-                task, status=TaskStatus.FAILED, errors={"msg": ret_json.unwrap_err()}
+                task, status=TaskStatus.RETRY, errors={"msg": ret_json.unwrap_err()}
             )
             return
 
