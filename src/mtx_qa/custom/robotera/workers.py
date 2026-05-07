@@ -3,48 +3,15 @@ from pathlib import Path
 
 from rich import print as rprint
 
-from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
 from mtx_qa.db.workers import StageWorker
-from mtx_qa.media.metadata import FilterRules, video_filter
 from mtx_qa.media.sample import extract_frames
 from mtx_qa.utils.log import logger
 from mtx_qa.vlm.b64 import cv2_list_to_base64
 from mtx_qa.vlm.chatbot import ChatBot
 from mtx_qa.vlm.config import get_config
-from mtx_qa.vlm.prompt import build_messages
-from mtx_qa.vlm.structs import FrameCheckResult
-
-
-class MetaFilter(StageWorker):
-
-    stage = TaskStage.META
-    
-    def process(self, task: BatchTask):
-        assert task.file_path is not None, "file_path is None"  # 已经在外部检查
-
-        # 读取参数
-        params = task.task_params[TaskStage.META]
-        meta_rules = FilterRules.model_validate(params)
-        
-        # 执行元数据检测
-        ret_filter = video_filter(task.file_path, meta_rules)
-        
-        # 更新任务状态
-        if ret_filter.passed:
-            self.manager.update_task(
-                task,
-                status=TaskStatus.SUCCESS,
-                results=ret_filter.model_dump(),
-            )
-            logger.success(f"{task.file_path} passed")
-        else:
-            self.manager.update_task(
-                task,
-                status=TaskStatus.FAILED,
-                results=ret_filter.model_dump(),
-                errors={"msg": ret_filter.reasons},
-            )
+from mtx_qa.custom.bridgedp.prompt import build_messages
+from mtx_qa.custom.bridgedp.structs import FrameCheckResult
 
 
 class VLMCheck(StageWorker):

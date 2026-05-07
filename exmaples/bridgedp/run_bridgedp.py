@@ -8,7 +8,7 @@ from rich import print as rprint
 from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import TaskStage
 
-from mtx_qa.db.custom_workers.vlm_qc import MetaFilter, VLMCheck
+from mtx_qa.custom.bridgedp.workers import MetaFilter, VLMCheck
 
 # 定义全局 Pipeline
 
