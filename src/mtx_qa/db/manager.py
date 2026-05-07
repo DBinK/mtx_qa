@@ -2,7 +2,7 @@ import time
 from pathlib import Path
 
 from mtx_qa.utils.log import logger
-from sqlmodel import Session, col, desc, select
+from sqlmodel import Session, String, cast, col, desc, select
 
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
 from mtx_qa.db.engine import create_session
@@ -52,25 +52,80 @@ class TaskManager:
         statement = select(BatchTask.batch_id).order_by(desc(BatchTask.batch_id)).limit(1)
         return self.session.exec(statement).first()
 
+    def _base_query(self, batch_id: int | None = None):
+        statement = select(BatchTask)
+        if batch_id is not None:
+            statement = statement.where(BatchTask.batch_id == batch_id)
+
+        return statement
+
+
     def query_tasks(
         self,
         batch_id: int | None = None,
         stage: set[TaskStage] | None = None,
         status: set[TaskStatus] | None = None,
     ) -> list[BatchTask]:
-        statement = select(BatchTask)
-
-        if batch_id is not None:
-            statement = statement.where(BatchTask.batch_id == batch_id)
+        """
+        查询当前任务阶段和状态
+        """
+        statement = self._base_query(batch_id)
 
         if stage:
-            statement = statement.where(col(BatchTask.stage).in_(stage))
+            statement = statement.where(
+                col(BatchTask.stage).in_(stage)
+            )
 
         if status:
-            statement = statement.where(col(BatchTask.status).in_(status))
+            statement = statement.where(
+                col(BatchTask.status).in_(status)
+            )
 
         return list(self.session.exec(statement).all())
-        
+
+
+    def query_stage_status(
+        self,
+        require: dict[TaskStage, set[TaskStatus]],
+        batch_id: int | None = None,
+    ) -> list[BatchTask]:
+        """
+        查询运行记录中的阶段和状态
+        """
+        statement = self._base_query(batch_id)
+
+        for stage, statuses in require.items():
+            statement = statement.where(
+                col(BatchTask.stage_status)
+                .op("->>")(stage.value)
+                .in_([s.value for s in statuses])
+            )
+        return list(self.session.exec(statement).all())
+
+
+    def query_runnable_tasks(
+        self,
+        cur_stage: TaskStage,
+        prev_stage: TaskStage | None = None,
+        batch_id: int | None = None,
+    ) -> list[BatchTask]:
+        """
+        查询可运行的任务
+        """
+        require = {
+            cur_stage: fsm.WAITING,
+        }
+
+        if prev_stage:
+            require[prev_stage] = {
+                TaskStatus.SUCCESS
+            }
+
+        return self.query_stage_status(
+            require=require,
+            batch_id=batch_id,
+        )
+
     def persist_task(self, task: BatchTask):
         """更新任务到数据库"""
         self.session.add(task)
