@@ -33,7 +33,6 @@ with Progress(
     # 添加主任务进度条
     task_id = progress.add_task("VLM 标注进度", total=totol_tasks_num)
 
-
     while True:
         done_tasks = tm.query_done_tasks(TaskStage.VLM, batch_id)
         done_tasks_num = len(done_tasks)
@@ -46,9 +45,13 @@ with Progress(
             logger.info("✅ 所有任务已完成！")
             break
 
-        # 查询可执行任务（用于后续提交，此处略）
-        waiting_tasks = tm.query_waiting_tasks(TaskStage.VLM, batch_id=batch_id)
+        # 查询可执行任务
+        # waiting_tasks = tm.query_waiting_tasks(TaskStage.VLM, batch_id=batch_id)
         working_tasks = tm.query_working_tasks(TaskStage.VLM, batch_id)
+        
+        if working_tasks:
+            working = working_tasks[0]
+            progress.console.print(working)
 
         time.sleep(1)  # 等待数据库状态刷新
 

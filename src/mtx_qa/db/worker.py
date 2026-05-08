@@ -1,5 +1,6 @@
 
 from datetime import datetime
+from mtx_qa.utils.log import logger
 
 from rich import print as rprint
 from pathlib import Path
@@ -34,6 +35,7 @@ class StageWorker:
                 status=TaskStatus.FAILED,
                 errors={"msg": str(e)},
             )
+            logger.error(f"{task.task_id} {Path(task.file_path).name} failed: {e}")
 
         finally:  # 确保保存数据到数据库
             task.ended_at = datetime.now()

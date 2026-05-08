@@ -82,7 +82,7 @@ def safe_run(task: BatchTask):
         # logger.info(f"开始处理: {Path(task.file_path).name}")
         vlm_label.run(task)
     except Exception as e:
-        logger.error(f"Task {task.task_id} failed: {e}")
+        logger.error(f"{task.task_id} {Path(task.file_path).name} failed: {e}")
 
 
 if __name__ == "__main__":
@@ -106,4 +106,4 @@ if __name__ == "__main__":
     # task = tasks[0]
     # rprint(task)
 
-    process_tasks(96, batch_id)
+    process_tasks(24, batch_id)

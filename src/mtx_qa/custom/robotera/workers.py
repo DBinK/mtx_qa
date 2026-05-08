@@ -61,7 +61,7 @@ class VLMLabel(StageWorker):
              
         # --- 核心：英文描述 (链式获取 + 解析) ---
         # res_str = chatbot.chat_with_messages(msgs, json_mode=True)
-        res_str = chatbot.chat_with_messages(msgs, json_mode=False)
+        res_str = chatbot.chat_with_messages(msgs, json_mode=True)
         if res_str.is_err():
             rprint(f"❌ 获取英文描述失败 ({clip.file_name}): {res_str.unwrap_err()}")
             self.manager.update_task(
@@ -71,6 +71,8 @@ class VLMLabel(StageWorker):
                 errors={"msg": res_str.unwrap_err()},
             )
             return err(res_str.unwrap_err())
+        
+        # rprint(res_str.unwrap())
         
         res_json= chatbot.json_loads(res_str.unwrap())
         if res_json.is_err():
