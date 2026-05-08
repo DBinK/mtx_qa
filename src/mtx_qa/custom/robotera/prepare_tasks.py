@@ -1,0 +1,123 @@
+import json
+from pathlib import Path
+from rich import print as rprint
+from rich.progress import track
+
+import polars as pl
+
+from nonone import ok, err, Result
+
+from mtx_qa.utils.files import find_files
+from mtx_qa.custom.robotera.structs import ClipInfo
+
+
+# === 底层工具函数 ===
+
+def read_clip_paths_from_csv(csv_path: Path) -> Result[list[Path], str]:
+    """从 CSV 文件读取视频片段路径列表"""
+    clip_list: list[Path] = []
+
+    try:
+        df = pl.read_csv(csv_path)
+        clip_list = [Path(row["source_path"]) for row in df.to_dicts()]
+    except Exception as e:
+        return err(f"读取 CSV 文件 {csv_path} 错误: {e}")
+
+    return ok(clip_list)
+
+
+def find_meta_for_clip(clip_path: Path) -> Result[Path, str]:
+    """根据视频片段路径找到对应的 meta.json 文件路径"""
+    current_dir = clip_path.parent
+    while True:
+        meta_path = current_dir / "meta.json"
+        if meta_path.exists():
+            return ok(meta_path)
+        if current_dir == current_dir.parent:  # 已经到达根目录
+            break
+        current_dir = current_dir.parent
+    return err(f"未找到 {clip_path} 对应的 meta.json 文件")
+
+
+def find_meta_list_for_clips(clip_list: list[Path]) -> Result[list[Path], str]:
+    """根据视频片段路径列表找到对应的 meta.json 文件路径列表"""
+    meta_list: list[Path] = []
+    for clip_path in track(clip_list, description="查找 meta.json 文件..."):
+        res = find_meta_for_clip(clip_path)
+        if res.is_ok():
+            meta_list.append(res.unwrap())
+        else:
+            rprint(f"❌ {clip_path}: {res.unwrap_err()}")
+    return ok(meta_list)
+
+
+# === 核心处理函数 ===
+
+def find_clips_from_meta_list(meta_path_list: list[Path]) -> Result[list[ClipInfo], str]:
+    """从 meta.json 文件路径列表中提取 ClipInfo 列表（容忍单个文件失败）"""
+    clip_list: list[ClipInfo] = []
+    error_meta_path_list: list[Path] = []
+    error_count = 0
+
+    for meta_path in track(meta_path_list, description="从多个 meta.json 文件扫描视频片段..."):
+        meta_path = Path(meta_path)
+        try:
+            with meta_path.open("r", encoding="utf-8") as f:
+                data: dict = json.load(f)
+            
+            current_root = meta_path.parent.absolute()
+            clips: list = data.get("clips", [])
+            if isinstance(clips, list):
+                clip_list.extend(
+                    ClipInfo.from_dict(clip, current_root) for clip in clips
+                )
+        except (json.JSONDecodeError, OSError, ValueError) as e:
+            rprint(f"❌ 处理文件 {meta_path} 失败: {e}")
+            error_count += 1
+            error_meta_path_list.append(meta_path)
+
+    # 即使有错误，只要有一个 clip 就算成功
+    if not clip_list:
+        return err(f"所有 {len(meta_path_list)} 个 meta 文件均未能提取有效 ClipInfo")
+    
+    if error_count > 0:
+        rprint(f"⚠️ 共有 {error_count} 个 meta 文件处理失败，已跳过")
+        rprint(f"失败的 meta 文件: {error_meta_path_list}")
+    
+    return ok(clip_list)
+
+
+# === 高层组合函数 ===
+
+def find_clips_from_csv(csv_path: Path) -> Result[list[ClipInfo], str]:
+    """从 CSV 文件中读取视频片段信息"""
+    return (
+        read_clip_paths_from_csv(csv_path)
+        .and_then(find_meta_list_for_clips)
+        .and_then(find_clips_from_meta_list)
+    )
+
+
+def find_clips_from_vid_root(vid_root: Path) -> Result[list[ClipInfo], str]:
+    """从视频根目录中扫描所有 meta.json 文件并提取 ClipInfo"""
+    meta_path_list = find_files(vid_root, include=("meta.json",), recursive=True)
+    return find_clips_from_meta_list(meta_path_list)
+
+
+
+# === 主程序入口 ===
+
+if __name__ == "__main__":
+
+    # vid_root = Path("data/housework")
+    
+    # clips_list = find_clips_from_vid_root(vid_root).unwrap_or([])
+
+    # rprint(clips_list)
+
+    # for clip in clips_list:
+    #     rprint(clip.to_prompt())
+
+    csv_path = Path("/home/ubuntu/Synadata_dev/summer/0417-0429_data_by_task_labels/xd_40hrs_selection/flexible_garment_folding.csv")
+    meta_list = find_clips_from_csv(csv_path).unwrap_or([])
+    rprint(meta_list[:5])
