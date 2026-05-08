@@ -41,7 +41,7 @@ class StageWorker:
 
         finally:  # 确保保存数据到数据库
             task.ended_at = datetime.now()
-            self.manager.persist_task(task)
+            self.manager.update_task(task)
 
     def process(self, task: BatchTask):
         raise NotImplementedError

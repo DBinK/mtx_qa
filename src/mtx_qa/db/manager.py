@@ -1,18 +1,18 @@
 import time
 from pathlib import Path
+from collections.abc import Iterable
 
+from mtx_qa.db.engine import Database
 from mtx_qa.utils.log import logger
-from sqlmodel import Session, cast, col, desc, select
+from sqlmodel import Session, col, desc, select
 
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
-from mtx_qa.db.engine import create_session
 from mtx_qa.db.fsm import TaskStateMachine as fsm
 
-from rich import print as rprint
-
 class TaskManager:
-    def __init__(self, session: Session = create_session()) -> None:
-        self.session = session
+    def __init__(self, db_path: str | Path = "data/db/tasks.db") -> None:
+        """初始化 TaskManager，持有 Database 实例以支持并发 Session"""
+        self.db = Database(db_path)
 
     def register_batch(
         self,
@@ -21,28 +21,22 @@ class TaskManager:
         batch_note: str | None = None,
         pipe_ver: str | None = None,
     ) -> int:
-        """
-        注册一个新批次，所有任务共享相同的 task_params
-        使用当前时间的 Unix 时间戳作为 batch_id
-        """
         batch_id = int(time.time())
-        tasks = []
-        
-        for path in file_paths:
-            task = BatchTask(
+        tasks = [
+            BatchTask(
                 batch_id=batch_id,
                 batch_note=batch_note,
                 file_path=path.as_posix(),
                 task_params=task_params, # type: ignore
-            )
-            if pipe_ver is not None:
-                task.pipe_ver = pipe_ver
-            tasks.append(task)
+                pipe_ver=pipe_ver or ""
+            ) for path in file_paths
+        ]
 
-        self.session.add_all(tasks)
-        self.session.commit()
+        with self.db.session() as session:
+            session.add_all(tasks)
+            session.commit()
+            
         logger.info(f"成功注册批次 {batch_id}, 共包含 {len(tasks)} 个任务")
-        
         return batch_id
 
     def register_tasks(
@@ -64,85 +58,69 @@ class TaskManager:
             batch_id: 批次 ID（Unix 时间戳）
         """
         if not task_params_list:
-            raise ValueError("file_task_pairs 不能为空")
+            raise ValueError("task_params_list 不能为空")
 
         batch_id = int(time.time())
-        tasks = []
-
-        for params in task_params_list:
-            task = BatchTask(
+        tasks = [
+            BatchTask(
                 batch_id=batch_id,
                 batch_note=batch_note,
                 file_path=params.get("file_path", ""),
-                task_params=params, 
-            )
-            if pipe_ver is not None:
-                task.pipe_ver = pipe_ver
-            tasks.append(task)
+                task_params=params,
+                pipe_ver=pipe_ver or ""
+            ) for params in task_params_list
+        ]
 
-        self.session.add_all(tasks)
-        self.session.commit()
+        with self.db.session() as session:
+            session.add_all(tasks)
+            session.commit()
+            
         logger.info(f"成功注册批次 {batch_id}, 共包含 {len(tasks)} 个独立参数任务")
-        
         return batch_id
 
     def get_last_batch_id(self) -> int | None:
-        """
-        获取最后一个批次 ID
-        """
-        statement = select(BatchTask.batch_id).order_by(desc(BatchTask.batch_id)).limit(1)
-        return self.session.exec(statement).first()
-
-    def _base_query(self, batch_id: int | None = None):
-        statement = select(BatchTask)
-        if batch_id is not None:
-            statement = statement.where(BatchTask.batch_id == batch_id)
-
-        return statement
-
+        with self.db.session() as session:
+            statement = select(BatchTask.batch_id).order_by(desc(BatchTask.batch_id)).limit(1)
+            return session.exec(statement).first()
 
     def query_tasks(
         self,
         batch_id: int | None = None,
-        stage: set[TaskStage] | None = None,
-        status: set[TaskStatus] | None = None,
+        stage: Iterable[TaskStage] | None = None,
+        status: Iterable[TaskStatus] | None = None,
     ) -> list[BatchTask]:
-        """
-        查询当前任务阶段和状态
-        """
-        statement = self._base_query(batch_id)
-
-        if stage:
-            statement = statement.where(
-                col(BatchTask.stage).in_(stage)
-            )
-
-        if status:
-            statement = statement.where(
-                col(BatchTask.status).in_(status)
-            )
-
-        return list(self.session.exec(statement).all())
-
-
+        with self.db.session() as session:
+            statement = select(BatchTask)
+            if batch_id is not None:
+                statement = statement.where(BatchTask.batch_id == batch_id)
+            if stage:
+                statement = statement.where(col(BatchTask.stage).in_(stage))
+            if status:
+                statement = statement.where(col(BatchTask.status).in_(status))
+            
+            return list(session.exec(statement).all())
     def query_stage_status(
-        self,
-        require: dict[TaskStage, set[TaskStatus]],
-        batch_id: int | None = None,
-    ) -> list[BatchTask]:
-        """
-        查询运行记录中的阶段和状态
-        """
-        statement = self._base_query(batch_id)
+            self,
+            require: dict[TaskStage, set[TaskStatus]],
+            batch_id: int | None = None,
+        ) -> list[BatchTask]:
+            """
+            查询运行记录中的阶段和状态
+            """
+            with self.db.session() as session:
+                statement = select(BatchTask)
+                if batch_id is not None:
+                    statement = statement.where(BatchTask.batch_id == batch_id)
 
-        for stage, statuses in require.items():
-            statement = statement.where(
-                col(BatchTask.stage_status)
-                .op("->>")(stage.value)
-                .in_([s.value for s in statuses])
-            )
-        return list(self.session.exec(statement).all())
-
+                for stage, statuses in require.items():
+                    # 使用 op("->>") 处理 SQLite 中的 JSON 路径查询
+                    statement = statement.where(
+                        col(BatchTask.stage_status)
+                        .op("->>")(stage.value)
+                        .in_([s.value for s in statuses])
+                    )
+                
+                return list(session.exec(statement).all())
 
     def query_runnable_tasks(
         self,
@@ -153,96 +131,115 @@ class TaskManager:
         """
         查询可运行的任务
         """
+        # 定义当前阶段必须是 WAITING 状态
         require = {
             cur_stage: fsm.WAITING,
         }
 
+        # 如果有前置阶段，要求前置阶段必须是 SUCCESS
         if prev_stage:
-            require[prev_stage] = {
-                TaskStatus.SUCCESS
-            }
+            require[prev_stage] = {TaskStatus.SUCCESS}
 
+        # 直接复用 query_stage_status，它内部已经处理了 session
         return self.query_stage_status(
             require=require,
             batch_id=batch_id,
         )
-
     def persist_task(self, task: BatchTask):
-        """更新任务到数据库"""
-        self.session.add(task)
-        self.session.commit()
-        self.session.refresh(task)
+        """
+        持久化单个任务到数据库
+        """
+        with self.db.session() as session:
+            # 使用 session.add 将对象挂载到当前线程的 session 并更新
+            session.add(task)
+            session.commit()
+            session.refresh(task)
 
     def trans_status(self, task: BatchTask, status: TaskStatus, persist: bool = True):
+        """
+        执行状态转换。如果 persist 为 True，则立即启动独立事务持久化。
+        """
         fsm.trans(task, status)
-        if persist:  # 持久化
+        if persist:
             self.persist_task(task)
 
     def update_task(
         self,
         task: BatchTask,
         status: TaskStatus | None = None,
-        stage: TaskStage | None = None,   # 阶段
+        stage: TaskStage | None = None,
         *,
-        results: dict | None = None,  
-        errors: dict | None = None,   
-        persist: bool = True,  # 是否持久化到数据库
+        results: dict | None = None,
+        errors: dict | None = None,
+        persist: bool = True,
         unsafe: bool = False,
     ):
-        """更新任务阶段状态到数据库"""
+        """
+        更新任务阶段状态到数据库
+        如果 task 对象来自另一个 session，需先 add 到当前 session。
+        """
+        with self.db.session() as session:
+            # 重新关联对象到当前线程的 session
+            session.add(task)
+            
+            if stage is not None:
+                task.stage = stage
 
-        task.stage = stage if stage is not None else task.stage
+            if status is not None:
+                if unsafe:
+                    fsm.unsafe_trans(task, status)
+                else:
+                    fsm.trans(task, status)
 
-        if status is not None:
-            if unsafe:
-                fsm.unsafe_trans(task, status)
-            else:
-                fsm.trans(task, status)
+            if results is not None:
+                # 重新赋值以确保触发 SQLModel 的 JSON 变更检测
+                new_results = dict(task.results)
+                new_results.update({task.stage: results})
+                task.results = new_results
+            
+            if errors is not None:
+                new_errors = dict(task.errors)
+                new_errors.update({task.stage: errors})
+                task.errors = new_errors
 
-        if results is not None:
-            task.results.update({task.stage: results})
-        
-        if errors is not None:
-            task.errors.update({task.stage: errors})
-
-        if persist:  # 持久化
-            self.persist_task(task)
+            if persist:
+                session.commit()
+                session.refresh(task)
 
     def delete_batch(self, batch_id: int):
-        """删除批次"""
         text = input(f"确定要删除批次 {batch_id} 吗? (y/n)")
-        if text != "y":
+        if text.lower() != "y":
             logger.info("取消删除")
             return
-        tasks = self.query_tasks(batch_id=batch_id)
-        for task in tasks:
-            self.session.delete(task)
-        self.session.commit()
+
+        with self.db.session() as session:
+            statement = select(BatchTask).where(BatchTask.batch_id == batch_id)
+            tasks = session.exec(statement).all()
+            for task in tasks:
+                session.delete(task)
+            session.commit()
         logger.info(f"成功删除批次 {batch_id}")
-    
 
     def resume_batch(self, batch_id: int | None, resume_failed: bool = False, resume_canceled: bool = False):
-        """恢复中断的批次"""
         st = TaskStatus
-        # 把正在处理的任务恢复等待处理
-        working_tasks = self.query_tasks(batch_id, status=fsm.WORKING)
-        for task in working_tasks:
-            fsm.unsafe_trans(task, st.PENDING)
-        logger.info(f"恢复了 {len(working_tasks)} 个正在处理的任务为 PENDING 状态")
-        self.session.commit()
-
-        # 把失败任务恢复为等待处理
-        if resume_failed:
-            failed_tasks = self.query_tasks(batch_id, status={st.FAILED})
-            for task in failed_tasks:
-                fsm.unsafe_trans(task, st.PENDING)
-            logger.info(f"恢复了 {len(failed_tasks)} 个 FAILED 的任务为 PENDING 状态")
-            self.session.commit()
-        
-        # 把取消的任务恢复为等待处理
-        if resume_canceled:
-            canceled_tasks = self.query_tasks(batch_id, status={st.CANCELED})
-            for task in canceled_tasks:
-                fsm.unsafe_trans(task, st.PENDING)
-            logger.info(f"恢复了 {len(canceled_tasks)} 个 CANCELED 的任务为 PENDING 状态")
-            self.session.commit()
+        with self.db.session() as session:
+            # 获取需要恢复的任务
+            statement = select(BatchTask)
+            if batch_id is not None:
+                statement = statement.where(BatchTask.batch_id == batch_id)
+            
+            all_tasks = session.exec(statement).all()
+            
+            count = 0
+            for task in all_tasks:
+                should_resume = (
+                    task.status in fsm.WORKING or
+                    (resume_failed and task.status == st.FAILED) or
+                    (resume_canceled and task.status == st.CANCELED)
+                )
+                if should_resume:
+                    fsm.unsafe_trans(task, st.PENDING)
+                    count += 1
+            
+            session.commit()
+            logger.info(f"成功恢复 {count} 个任务为 PENDING 状态")

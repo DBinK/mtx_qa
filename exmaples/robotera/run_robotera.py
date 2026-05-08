@@ -2,43 +2,62 @@
 from pathlib import Path
 from datetime import datetime
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from rich import print as rprint
 
 from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import TaskStage
-
 from mtx_qa.custom.robotera.workers import VLMLabel
+from mtx_qa.utils.log import logger
 
-# 初始化全局对象
-tm = TaskManager()
 
-vlm_label = VLMLabel()
+def process_tasks(max_workers=5, batch_id=None):
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        logger.info(f"启动任务处理线程, 批次ID: {batch_id}")
+        
+        while True:  # 生产：查询可执行任务
+            tasks = tm.query_runnable_tasks(
+                cur_stage=TaskStage.VLM,
+                batch_id=batch_id,
+            )
 
-batch_id = tm.get_last_batch_id()
+            if not tasks:
+                time.sleep(2)  # 无任务时休眠
+                print(f"{datetime.now()} 处理完成, 等待补充任务... ")
+                continue
 
-# batch_id = 1778141137
+            logger.info(f"发现 {len(tasks)} 个新任务")
 
-# batch_id = None  # 当 batch_id 为 None 时，查询所有批次
+            for task in tasks:   # 消费：动态提交到线程池
+                executor.submit(safe_run, task)  # 提交任务，非阻塞
 
-tm.resume_batch(batch_id)
+            time.sleep(1)
 
-# tasks = tm.query_tasks(register_id)
-# task = tasks[0]
-# rprint(task)
-    
-while True:
-
-    tasks = tm.query_runnable_tasks(
-        cur_stage=TaskStage.VLM,
-        batch_id=batch_id,    # 批次ID
-    )
-    
-    print(f"开始处理 {len(tasks)} 个 META 任务")
-
-    for task in tasks:
-        rprint(f"处理 {task.stage} 任务 {task.task_id} '{Path(task.file_path).name}'") 
+def safe_run(task):
+    """包裹一层用于捕获线程内的异常"""
+    try:
+        rprint(f"正在处理: [cyan]{Path(task.file_path).name}[/cyan]")
         vlm_label.run(task)
+    except Exception as e:
+        logger.error(f"Task {task.task_id} failed: {e}")
 
-    print(f"{datetime.now()} 处理完成, 等待补充任务... ")
-    time.sleep(1)
+
+if __name__ == "__main__":
+    # 初始化全局对象
+    tm = TaskManager("data/db/tasks.info.db")
+
+    vlm_label = VLMLabel()
+
+    # batch_id = None  # 当 batch_id 为 None 时，查询所有批次
+    batch_id = tm.get_last_batch_id()
+    # batch_id = 1778141137
+
+
+    tm.resume_batch(batch_id)
+
+    # tasks = tm.query_tasks(register_id)
+    # task = tasks[0]
+    # rprint(task)
+
+    process_tasks(5, batch_id)
