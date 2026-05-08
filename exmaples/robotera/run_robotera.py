@@ -106,4 +106,4 @@ if __name__ == "__main__":
     # task = tasks[0]
     # rprint(task)
 
-    process_tasks(16, batch_id)
+    process_tasks(96, batch_id)

@@ -2,7 +2,7 @@ import base64
 import json
 import time
 
-from rich import print
+from rich import print as rprint
 from openai import OpenAI
 
 from nonone import Result, ok, err, catch
@@ -96,69 +96,117 @@ class ChatBot:
             msgs = [self.conversation[0], {"role": "user", "content": content}]
         return msgs
 
-    def _build_api_params(self, messages, json_mode: bool):
+    def _build_api_params(self, messages, enable_thinking = False , json_mode: bool = False):
         """ 统一构造 API 调用参数 """
         params = {
             "model": self.model,
             "messages": messages,
             "temperature": 0.7,
+            # "top_p": 0.80,
+            # "presence_penalty": 1.5,
             "stream": True,
             "extra_body": {
                 "chat_template_kwargs": {  
-                    "enable_thinking": False  # 控制模型是否思考
-                }
+                    "enable_thinking": enable_thinking,  # 控制模型是否思考
+                },
             }
         }
+        # # 如果启用了 json_mode，强制让模型输出 JSON 格式（如果后端支持）
+        # if json_mode:
+        #     params["response_format"] = {"type": "json_object"}
+
         return params
 
-    def _stream_response(self, response) -> Result[tuple[str, float], Exception]:
-        """统一处理流式输出，超时不再 raise 而是返回 err"""
-        if not self.silent:
-            print(f"\n模型: {self.model} 流式输出响应: ", flush=True)
-        
-        parts = []
-        first_token_time = None
-        last_token_time = time.time()
-        
-        try:
-            for chunk in response:
-                now = time.time()
-                if now - last_token_time > self.timeout:
-                    return err(TimeoutError("LLM streaming 长时间无响应"))
+    def _stream_response(self, response, thinking=False) -> Result[tuple[str, float], Exception]:
+            """
+            处理流式输出，支持 vLLM 思考链 (reasoning_content)
+            返回: Result[(最终内容, 思考内容, 首次 token 时间), 异常]
+            """
+            if not self.silent:
+                rprint(f"\n[bold blue]模型: {self.model}[/bold blue] 正在响应...")
 
-                if not chunk.choices:
-                    continue
+            full_content = []
+            full_reasoning = []
+            first_token_time = None
+            last_token_time = time.time()
+            
+            has_printed_reasoning_header = False
+            has_printed_content_header = False
 
-                content = chunk.choices[0].delta.content or ""
-                if first_token_time is None and content:
-                    first_token_time = time.time()
-                parts.append(content)
-                last_token_time = time.time() # 别忘了更新 token 接收时间
-                
-                if not self.silent: 
-                    print(content, end="", flush=True)
+            try:
+                for chunk in response:
+                    now = time.time()
+                    if now - last_token_time > self.timeout:
+                        return err(TimeoutError("LLM streaming 长时间无响应"))
+
+                    if not chunk.choices:
+                        continue
+
+                    delta = chunk.choices[0].delta
+
+                    # rprint(delta)
                     
-        except Exception as e:
-            return err(e)
-        
-        if not self.silent:
-            print("\n") 
+                    # 1. 处理思考内容 (Reasoning)
+                    # vLLM 或部分兼容 DeepSeek 的后端使用此字段
+                    reasoning = getattr(delta, "reasoning", None)
+                    if reasoning:
+                        if first_token_time is None:
+                            first_token_time = time.time()
+                        
+                        if not self.silent:
+                            if not has_printed_reasoning_header:
+                                rprint("\n[bold magenta]> 思考过程:[/bold magenta]")
+                                has_printed_reasoning_header = True
+                            rprint(f"[italic magenta]{reasoning}[/italic magenta]", end="", flush=True)
+                        
+                        full_reasoning.append(reasoning)
+                        last_token_time = time.time()
+                        continue # 如果有思考内容，通常这一 chunk 不会有 content
 
-        return ok(("".join(parts), first_token_time or time.time()))
+                    # 2. 处理正式内容 (Content)
+                    content = delta.content or ""
+                    if content:
+                        if first_token_time is None:
+                            first_token_time = time.time()
+                        
+                        if not self.silent:
+                            if not has_printed_content_header:
+                                # 如果之前有思考，换个行；如果没有，直接打印头部
+                                prefix = "\n\n[bold green]> 正式回答:[/bold green]\n" if has_printed_reasoning_header else "\n[bold green]> 回答:[/bold green]\n"
+                                rprint(prefix)
+                                has_printed_content_header = True
+                            rprint(content, end="", flush=True)
+                        
+                        full_content.append(content)
+                        last_token_time = time.time()
+
+            except Exception as e:
+                return err(e)
+            
+            if not self.silent:
+                rprint("\n" + "—" * 50 + "\n") 
+
+            final_text = "".join(full_content)
+            final_reasoning = "".join(full_reasoning)
+
+            if not thinking and final_text == "":  # 有时候, 关掉思考会把正文输出到 reasoning 中, 此处给服务端擦屁股
+                final_text = final_reasoning
+
+            return ok((final_text, first_token_time or time.time()))
 
     # ===================== 核心功能函数 =====================
-    def chat(self, user_input: str, img_base64: str | None = None, json_mode=False, use_history=False) -> Result[str, Exception]:
+    def chat(self, user_input: str, img_base64: str | None = None, json_mode=False, thinking=False, use_history=False) -> Result[str, Exception]:
         """普通聊天接口，全面接入 Result 处理流程"""
         msg_content = self._build_message_content(user_input, img_base64)
         messages = self._build_messages(msg_content, use_history)
-        params = self._build_api_params(messages, json_mode)
+        params = self._build_api_params(messages, json_mode, thinking)
 
         try:
             response = self.client.chat.completions.create(**params)
         except Exception as e:
             return err(e)
 
-        stream_res = self._stream_response(response)
+        stream_res = self._stream_response(response, thinking)
         if stream_res.is_err():
             return err(stream_res.unwrap_err())
             
@@ -175,7 +223,7 @@ class ChatBot:
 
         return ok(text) 
     
-    def chat_with_messages(self, messages: list[dict], json_mode: bool = False) -> Result[str, Exception]:
+    def chat_with_messages(self, messages: list[dict], json_mode: bool = False, thinking=False) -> Result[str, Exception]:
         params = self._build_api_params(messages, json_mode)
         
         try:
@@ -203,12 +251,13 @@ if __name__ == "__main__":
     from mtx_qa.vlm.config import get_config, ModelID
 
     # bot = ChatBot(get_config(ModelID.LMS))
-    bot = ChatBot(get_config(ModelID.VLLM))
+    # bot = ChatBot(get_config(ModelID.VLLM))
+    bot = ChatBot(get_config(ModelID.V5090))
     # bot = ChatBot(get_config(ModelID.GO))
     # bot = ChatBot(get_config(ModelID.ALIYUN))
     
     # 使用 Result 接口的最佳实践
-    res = bot.chat("你好")
+    res = bot.chat("你是谁, 冒泡排序python, 还有原理")
     if res.is_ok():
         print(f"成功获取回答: {res.unwrap()}")
     else:

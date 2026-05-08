@@ -34,6 +34,7 @@ class ModelID(str, Enum):
     ALIYUN = "ALIYUN"
     LMS = "LMS"
     VLLM = "VLLM"
+    V5090 = "V5090"
     GO = "GO"
 
 _configs: dict[ModelID, ModelCfg] = {
@@ -54,6 +55,12 @@ _configs: dict[ModelID, ModelCfg] = {
         system_prompt=" ",
         api_key="sk-synapath519ext2025",
         base_url="http://127.0.0.1:18434/v1",
+    ),
+    ModelID.V5090: ModelCfg(
+        model="qwen3.6-35b",
+        system_prompt=" ",
+        api_key="sk-synapath519ext2025",
+        base_url="http://117.50.197.222:18434/v1",
     ),
     ModelID.GO: ModelCfg(
         model="qwen3.6-plus",

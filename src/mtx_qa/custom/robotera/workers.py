@@ -60,22 +60,30 @@ class VLMLabel(StageWorker):
         }
              
         # --- 核心：英文描述 (链式获取 + 解析) ---
-        res_en = (
-            chatbot.chat_with_messages(msgs, json_mode=True)
-            .try_and_then(ClipLabel.from_json)
-        )
-
-        if res_en.is_err():  # 关键短路点，手动检查
-            rprint(f"❌ 英文阶段失败 ({clip.file_name}): {res_en.unwrap_err()}")
+        # res_str = chatbot.chat_with_messages(msgs, json_mode=True)
+        res_str = chatbot.chat_with_messages(msgs, json_mode=False)
+        if res_str.is_err():
+            rprint(f"❌ 获取英文描述失败 ({clip.file_name}): {res_str.unwrap_err()}")
             self.manager.update_task(
                 task,
                 status=TaskStatus.FAILED,
                 results=result,
-                errors={"msg": res_en.unwrap_err()},
+                errors={"msg": res_str.unwrap_err()},
             )
-            return err(res_en.unwrap_err())
+            return err(res_str.unwrap_err())
+        
+        res_json= chatbot.json_loads(res_str.unwrap())
+        if res_json.is_err():
+            rprint(f"❌ 获取英文描述失败 ({clip.file_name}): {res_json.unwrap_err()}")
+            self.manager.update_task(
+                task,
+                status=TaskStatus.FAILED,
+                results=result,
+                errors={"msg": res_json.unwrap_err()},
+            )
+            return err(res_json.unwrap_err())
 
-        label_en = res_en.unwrap()
+        label_en = ClipLabel.from_json(res_str.unwrap())
 
         # --- 旁支：中文翻译 (链式 + 默认值) ---
         label_zh_desc = (

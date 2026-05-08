@@ -1,16 +1,12 @@
 
-from pathlib import Path
-from datetime import datetime
+
 import time
-from concurrent.futures import ThreadPoolExecutor
-from codetiming import Timer
 
 from rich import print as rprint
-from rich.progress import Progress
+from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, MofNCompleteColumn, TimeRemainingColumn
 
 from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import BatchTask, TaskStage
-from mtx_qa.custom.robotera.workers import VLMLabel
 from mtx_qa.utils.log import logger
 
 
@@ -21,37 +17,38 @@ tm = TaskManager("data/db/tasks.db")
 batch_id = tm.get_last_batch_id()
 
 
-
 start = time.time()  # 开始时间
 
 totol_tasks_num = len(tm.query_tasks(batch_id))
 done_tasks_num = len(tm.query_done_tasks(TaskStage.VLM, batch_id))
 
-while True: 
-    # 生产：查询可执行任务
-    waiting_tasks = tm.query_waiting_tasks(
-        cur_stage=TaskStage.VLM,
-        batch_id=batch_id,
-    )
+with Progress(
+    SpinnerColumn(),
+    TextColumn("[progress.description]{task.description}"),
+    BarColumn(bar_width=None),
+    TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
+    MofNCompleteColumn(),
+    TimeRemainingColumn(compact=False, elapsed_when_finished=True),
+) as progress:
+    # 添加主任务进度条
+    task_id = progress.add_task("VLM 标注进度", total=totol_tasks_num)
 
-    working_tasks = tm.query_working_tasks(
-        cur_stage=TaskStage.VLM,
-        batch_id=batch_id,
-    )
 
-    done_tasks = tm.query_done_tasks(
-        cur_stage=TaskStage.VLM,
-        batch_id=batch_id,
-    )
+    while True:
+        done_tasks = tm.query_done_tasks(TaskStage.VLM, batch_id)
+        done_tasks_num = len(done_tasks)
 
-    logger.warning(f"提交 {len(runable_tasks)} 个任务到线程池, 剩余 {len(waiting_tasks)} / {totol_tasks_num}")
-    
-    time.sleep(3)  # 等待数据库写入状态, 不然查询到的任务会重复, 等待更好的解决办法
+        # 更新进度条到当前已完成数量
+        progress.update(task_id, completed=done_tasks_num)
 
-    # 清空任务列表
-    waiting_tasks = []
-    working_tasks = []
-    runable_tasks = []
+        # 若全部完成，退出
+        if done_tasks_num >= totol_tasks_num:
+            logger.info("✅ 所有任务已完成！")
+            break
 
-    time.sleep(1)
+        # 查询可执行任务（用于后续提交，此处略）
+        waiting_tasks = tm.query_waiting_tasks(TaskStage.VLM, batch_id=batch_id)
+        working_tasks = tm.query_working_tasks(TaskStage.VLM, batch_id)
+
+        time.sleep(1)  # 等待数据库状态刷新
 

@@ -12,8 +12,8 @@ from mtx_qa.vlm.config import ModelID
 # 指定输入视频目录 (包含 meta.json 文件)
 src_dir = Path("/home/ubuntu/Synadata_dev/jeff/Synadata/dyn-hamr/ego_hand_videos/202605/")
 
-# vid_root = Path("0505")  # 2134 个片段
-vid_root = Path("0504")  # 138 个片段
+vid_root = Path("0505")  # 2134 个片段
+# vid_root = Path("0504")  # 138 个片段
 
 vid_dir = src_dir / vid_root
 
@@ -28,7 +28,7 @@ for clip in clips_list:
 
         # 阶段参数
         TaskStage.VLM: {
-            "model_id": ModelID.VLLM,
+            "model_id": ModelID.V5090,
             "num_frames": 5,
             # "interval_sec": 1,  # 注: num_frames / interval_sec 这两个参数只能二选一
             "clip_dict": clip.to_dict(),
