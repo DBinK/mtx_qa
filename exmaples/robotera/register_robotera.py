@@ -28,7 +28,7 @@ for clip in clips_list:
 
         # 阶段参数
         TaskStage.VLM: {
-            "model_id": ModelID.LMS,
+            "model_id": ModelID.VLLM,
             "num_frames": 5,
             # "interval_sec": 1,  # 注: num_frames / interval_sec 这两个参数只能二选一
             "clip_dict": clip.to_dict(),

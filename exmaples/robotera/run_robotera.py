@@ -10,8 +10,6 @@ from mtx_qa.db.schema import TaskStage
 
 from mtx_qa.custom.robotera.workers import VLMLabel
 
-# 定义全局 Pipeline
-
 # 初始化全局对象
 tm = TaskManager()
 

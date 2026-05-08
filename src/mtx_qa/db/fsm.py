@@ -17,7 +17,7 @@ class TaskStateMachine:
     TRANS: dict[TaskStatus, set[TaskStatus]] = {
         st.PENDING: {st.PROCESSING, st.CANCELED},             
         st.RETRY: {st.PROCESSING, st.CANCELED},               
-        st.PROCESSING: {st.SUCCESS, st.FAILED, st.CANCELED},  # 正常处理会进入的状态
+        st.PROCESSING: {st.SUCCESS, st.FAILED, st.CANCELED, st.RETRY},  # 正常处理会进入的状态
         st.FAILED: {st.RETRY, st.CANCELED},        # 允许失败重试或者放弃
         st.CANCELED: {st.PENDING, st.PROCESSING},  # 从取消恢复
         st.SUCCESS: {st.PENDING, st.PROCESSING},   # 继续处理下一阶段

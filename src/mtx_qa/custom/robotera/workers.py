@@ -47,8 +47,6 @@ class VLMLabel(StageWorker):
         model_id = params["model_id"]
         config = get_config(model_id)
         chatbot = ChatBot(config, silent=True)
-        ret_chat = chatbot.chat_with_messages(msgs)
-        rprint(ret_chat)
 
         # 初始化结果字段
         result = {
@@ -97,7 +95,6 @@ class VLMLabel(StageWorker):
             status=TaskStatus.SUCCESS,
             results=result,
         )
-        rprint(f"{clip.file_name}: '{label_en.task}'")
 
         return ok(result)
 
