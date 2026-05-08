@@ -96,7 +96,7 @@ class ChatBot:
             msgs = [self.conversation[0], {"role": "user", "content": content}]
         return msgs
 
-    def _build_api_params(self, messages, enable_thinking = False , json_mode: bool = False):
+    def _build_api_params(self, messages, json_mode: bool = False, enable_thinking = False ):
         """ 统一构造 API 调用参数 """
         params = {
             "model": self.model,
@@ -224,14 +224,14 @@ class ChatBot:
         return ok(text) 
     
     def chat_with_messages(self, messages: list[dict], json_mode: bool = False, thinking=False) -> Result[str, Exception]:
-        params = self._build_api_params(messages, json_mode)
+        params = self._build_api_params(messages, json_mode, thinking)
         
         try:
             response = self.client.chat.completions.create(**params)
         except Exception as e:
             return err(e)
             
-        stream_res = self._stream_response(response)
+        stream_res = self._stream_response(response, thinking)
         if stream_res.is_err():
             return err(stream_res.unwrap_err())
             

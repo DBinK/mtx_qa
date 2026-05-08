@@ -112,7 +112,7 @@ def build_messages(clip_info: str, b64_list: list[str]) -> list:
             "role": "user",
             "content": [
                 {"type": "text", "text": prompt},
-                {"type": "text", "text": f"预标注信息: {clip_info}"},
+                # {"type": "text", "text": f"预标注信息: {clip_info}"},
                 {"type": "text", "text": f"下面是一些例子: {example}"},
                 {"type": "text", "text": "下面是已采样的视频帧: "},
                 * build_imgs_content(b64_list),  # 构建图片内容

@@ -57,7 +57,7 @@ def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
 
             if len(working_tasks) >= max_workers:
                 time.sleep(2)  # 无任务时休眠
-                logger.info(f"{datetime.now()} 处理完成, 批次内任务正在处理中... ")
+                logger.info("暂无新任务, 批次内任务正在处理中... ")
                 continue
 
             else:
@@ -106,4 +106,4 @@ if __name__ == "__main__":
     # task = tasks[0]
     # rprint(task)
 
-    process_tasks(24, batch_id)
+    process_tasks(96, batch_id)

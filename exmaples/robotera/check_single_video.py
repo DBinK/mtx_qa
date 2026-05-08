@@ -12,6 +12,7 @@ from mtx_qa.vlm.chatbot import ChatBot
 from mtx_qa.vlm.config import ModelID, get_config
 from mtx_qa.custom.robotera.prompt import build_messages
 
+from codetiming import Timer
 
 def process_single_video(clip: ClipInfo) -> Result[dict, Exception]:
     """ 处理单个视频片段 """
@@ -25,20 +26,23 @@ def process_single_video(clip: ClipInfo) -> Result[dict, Exception]:
     }
             
     # --- 数据准备 ---
-    img_cv2_list = extract_frames(clip.path, max_width=480, num_frames=3)
-    img_b64_list = cv2_list_to_base64(img_cv2_list)
-    msgs = build_messages(clip.info, img_b64_list)
+    with Timer(name="sample", text="总耗时: {:.2f}s"):
+        img_cv2_list = extract_frames(clip.path, max_width=480, num_frames=3)
+        img_b64_list = cv2_list_to_base64(img_cv2_list)
+        msgs = build_messages(clip.info, img_b64_list)
 
     # 发送消息
-    chatbot = ChatBot(get_config(ModelID.ALIYUN), silent=True)
-    ret_chat = chatbot.chat_with_messages(msgs)
+    # chatbot = ChatBot(get_config(ModelID.ALIYUN), silent=True)
+    chatbot = ChatBot(get_config(ModelID.V5090), silent=False)
+    ret_chat = chatbot.chat_with_messages(msgs, True)
     rprint(ret_chat)
 
     # --- 核心：英文描述 (链式获取 + 解析) ---
-    res_en = (
-        chatbot.chat_with_messages(msgs, json_mode=True)
-        .try_and_then(ClipLabel.from_json)
-    )
+    with Timer(name="res_en", text="总耗时: {:.2f}s"):
+        res_en = (
+            chatbot.chat_with_messages(msgs, json_mode=True)
+            .try_and_then(ClipLabel.from_json)
+        )
 
     if res_en.is_err():  # 关键短路点，手动检查
         rprint(f"❌ 英文阶段失败 ({clip.file_name}): {res_en.unwrap_err()}")
@@ -56,11 +60,13 @@ def process_single_video(clip: ClipInfo) -> Result[dict, Exception]:
     label_en = res_en.unwrap()
 
     # --- 旁支：中文翻译 (链式 + 默认值) ---
-    label_zh_desc = (
-        chatbot.chat(f"把下面内容翻译成中文: {label_en.desc}", json_mode=False)
-        # .inspect(rprint)  # 调试语句
-        .unwrap_or("翻译成中文失败")
-    )
+    
+    with Timer(name="label_zh_desc", text="总耗时: {:.2f}s"):
+        label_zh_desc = (
+            chatbot.chat(f"把下面内容翻译成中文: {label_en.desc}", json_mode=False)
+            # .inspect(rprint)  # 调试语句
+            .unwrap_or("翻译成中文失败")
+        )
 
     # --- 组装结果 ---
     csv_item.update({
@@ -87,5 +93,6 @@ if __name__ == "__main__":
         duration_sec=get_video_duration(video_path) or 0.0,
     )
 
-    csv_item = process_single_video(clip)
-    rprint(csv_item)
+    with Timer(name="total", text="总耗时: {:.2f}s"):
+        csv_item = process_single_video(clip)
+        rprint(csv_item)
