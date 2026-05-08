@@ -41,6 +41,6 @@ rprint(f"注册参数: {params_list[0]}")
 tm = TaskManager()
 register_id = tm.register_tasks(
     task_params_list=params_list, 
-    batch_note="1"
+    batch_note="测试0504"
 )
 

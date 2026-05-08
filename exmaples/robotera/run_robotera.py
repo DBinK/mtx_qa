@@ -24,27 +24,31 @@ def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
         totol_tasks_num = len(tm.query_tasks(batch_id))
         # done_tasks_num = len(tm.query_done_tasks(TaskStage.VLM, batch_id))
 
+        submited_task_ids = set()  # 已提交任务集合, 临时用这个防止重复提交
+
         while True: 
+
+            time.sleep(1)
+            
             # 生产：查询可执行任务
             waiting_tasks = tm.query_waiting_tasks(
                 cur_stage=TaskStage.VLM,
                 batch_id=batch_id,
             )
 
+            waiting_tasks = [task for task in waiting_tasks if task.task_id not in submited_task_ids]
+
             if not waiting_tasks:
 
                 if stop_when_done:
                     end = time.time()
                     elapsed = end - start
-                    logger.info(f"批次 {batch_id} 处理完成, 共处理 {totol_tasks_num} 个任务, 耗时: {elapsed}s")
+                    logger.success(f"批次 {batch_id} 处理完成, 共处理 {totol_tasks_num} 个任务, 耗时: {elapsed}s")
                     break 
 
                 time.sleep(2)  # 无任务时休眠
                 print(f"{datetime.now()} 处理完成, 等待补充任务... ")
                 continue
-
-            logger.info(f"剩余 {len(waiting_tasks)} / {totol_tasks_num} 个任务")
-
 
             working_tasks = tm.query_working_tasks(
                 cur_stage=TaskStage.VLM,
@@ -58,23 +62,24 @@ def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
 
             else:
                 runable_tasks = waiting_tasks[:max_workers - len(working_tasks)]
-                logger.warning(f"提交 {len(runable_tasks)} 个任务到线程池")
+                logger.warning(f"提交 {len(runable_tasks)} 个任务到线程池, 剩余 {len(waiting_tasks)} / {totol_tasks_num}")
+
                 for task in runable_tasks:
                     executor.submit(safe_run, task)  # 提交任务，非阻塞
+                    submited_task_ids.add(task.task_id)
                 
-                time.sleep(3)  # 等待数据库写入状态, 不然查询到的任务会重复, 等待更好的解决办法
+                time.sleep(2)
 
             # 清空任务列表
             waiting_tasks = []
             working_tasks = []
             runable_tasks = []
 
-            time.sleep(1)
 
 def safe_run(task: BatchTask):
     """包裹一层用于捕获线程内的异常"""
     try:
-        logger.info(f"开始处理: {Path(task.file_path).name}")
+        # logger.info(f"开始处理: {Path(task.file_path).name}")
         vlm_label.run(task)
     except Exception as e:
         logger.error(f"Task {task.task_id} failed: {e}")
