@@ -270,4 +270,4 @@ class TaskManager:
                     count += 1
             
             session.commit()
-            logger.info(f"成功恢复 {count} 个任务为 PENDING 状态")
+            logger.success(f"成功恢复 {count} 个任务为 PENDING 状态")

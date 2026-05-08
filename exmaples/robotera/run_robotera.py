@@ -19,8 +19,7 @@ def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
 
         logger.info(f"启动任务处理线程, 批次ID: {batch_id}")
 
-        timer = Timer(name="process_tasks", text="任务处理完成, 耗时: {seconds:.2f}s")
-        timer.start()
+        start = time.time()  # 开始时间
 
         totol_tasks_num = len(tm.query_tasks(batch_id))
         # done_tasks_num = len(tm.query_done_tasks(TaskStage.VLM, batch_id))
@@ -35,8 +34,9 @@ def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
             if not waiting_tasks:
 
                 if stop_when_done:
-                    logger.info(f"{batch_id} 处理完成, 共处理 {totol_tasks_num} 个任务")
-                    timer.stop()
+                    end = time.time()
+                    elapsed = end - start
+                    logger.info(f"批次 {batch_id} 处理完成, 共处理 {totol_tasks_num} 个任务, 耗时: {elapsed}s")
                     break 
 
                 time.sleep(2)  # 无任务时休眠
@@ -58,7 +58,7 @@ def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
 
             else:
                 runable_tasks = waiting_tasks[:max_workers - len(working_tasks)]
-                logger.info(f"准备处理 {len(runable_tasks)} 个任务")
+                logger.warning(f"提交 {len(runable_tasks)} 个任务到线程池")
                 for task in runable_tasks:
                     executor.submit(safe_run, task)  # 提交任务，非阻塞
                 
@@ -74,7 +74,7 @@ def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
 def safe_run(task: BatchTask):
     """包裹一层用于捕获线程内的异常"""
     try:
-        logger.info(f"正在处理: {Path(task.file_path).name}")
+        logger.info(f"开始处理: {Path(task.file_path).name}")
         vlm_label.run(task)
     except Exception as e:
         logger.error(f"Task {task.task_id} failed: {e}")
@@ -86,8 +86,8 @@ if __name__ == "__main__":
 
     vlm_label = VLMLabel()
 
-    batch_id = None  # 当 batch_id 为 None 时，查询所有批次
-    # batch_id = tm.get_last_batch_id()
+    # batch_id = None  # 当 batch_id 为 None 时，查询所有批次
+    batch_id = tm.get_last_batch_id()
     # batch_id = 1778141137
 
 
