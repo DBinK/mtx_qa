@@ -3,8 +3,10 @@ from pathlib import Path
 from datetime import datetime
 import time
 from concurrent.futures import ThreadPoolExecutor
+from codetiming import Timer
 
 from rich import print as rprint
+from rich.progress import Progress
 
 from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import BatchTask, TaskStage
@@ -12,9 +14,16 @@ from mtx_qa.custom.robotera.workers import VLMLabel
 from mtx_qa.utils.log import logger
 
 
-def process_tasks(max_workers=5, batch_id=None):
+def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
+
         logger.info(f"启动任务处理线程, 批次ID: {batch_id}")
+
+        timer = Timer(name="process_tasks", text="任务处理完成, 耗时: {seconds:.2f}s")
+        timer.start()
+
+        totol_tasks_num = len(tm.query_tasks(batch_id))
+        # done_tasks_num = len(tm.query_done_tasks(TaskStage.VLM, batch_id))
 
         while True: 
             # 生产：查询可执行任务
@@ -24,11 +33,17 @@ def process_tasks(max_workers=5, batch_id=None):
             )
 
             if not waiting_tasks:
+
+                if stop_when_done:
+                    logger.info(f"{batch_id} 处理完成, 共处理 {totol_tasks_num} 个任务")
+                    timer.stop()
+                    break 
+
                 time.sleep(2)  # 无任务时休眠
                 print(f"{datetime.now()} 处理完成, 等待补充任务... ")
                 continue
 
-            logger.info(f"发现 {len(waiting_tasks)} 个新任务")
+            logger.info(f"剩余 {len(waiting_tasks)} / {totol_tasks_num} 个任务")
 
 
             working_tasks = tm.query_working_tasks(
@@ -43,10 +58,11 @@ def process_tasks(max_workers=5, batch_id=None):
 
             else:
                 runable_tasks = waiting_tasks[:max_workers - len(working_tasks)]
-                
                 logger.info(f"准备处理 {len(runable_tasks)} 个任务")
                 for task in runable_tasks:
                     executor.submit(safe_run, task)  # 提交任务，非阻塞
+                
+                time.sleep(3)  # 等待数据库写入状态, 不然查询到的任务会重复, 等待更好的解决办法
 
             # 清空任务列表
             waiting_tasks = []
@@ -58,7 +74,7 @@ def process_tasks(max_workers=5, batch_id=None):
 def safe_run(task: BatchTask):
     """包裹一层用于捕获线程内的异常"""
     try:
-        rprint(f"正在处理: [cyan]{Path(task.file_path).name}[/cyan]")
+        logger.info(f"正在处理: {Path(task.file_path).name}")
         vlm_label.run(task)
     except Exception as e:
         logger.error(f"Task {task.task_id} failed: {e}")
