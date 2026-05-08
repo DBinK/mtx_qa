@@ -8,15 +8,14 @@ from rich import print as rprint
 from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import TaskStage
 
-from mtx_qa.custom.bridgedp.workers import MetaFilter, VLMCheck
+from mtx_qa.custom.robotera.workers import VLMLabel
 
 # 定义全局 Pipeline
 
 # 初始化全局对象
 tm = TaskManager()
 
-meta_filter = MetaFilter()
-vlm_check = VLMCheck()
+vlm_label = VLMLabel()
 
 batch_id = tm.get_last_batch_id()
 
@@ -33,7 +32,7 @@ tm.resume_batch(batch_id)
 while True:
 
     tasks = tm.query_runnable_tasks(
-        cur_stage=TaskStage.META,
+        cur_stage=TaskStage.VLM,
         batch_id=batch_id,    # 批次ID
     )
     
@@ -41,20 +40,7 @@ while True:
 
     for task in tasks:
         rprint(f"处理 {task.stage} 任务 {task.task_id} '{Path(task.file_path).name}'") 
-        meta_filter.run(task)
-
-
-    tasks = tm.query_runnable_tasks(
-        cur_stage=TaskStage.VLM,
-        prev_stage=TaskStage.META,
-        batch_id=batch_id,    # 批次ID
-    )
-
-    print(f"开始处理 {len(tasks)} 个 VLM 任务")
-
-    for task in tasks:
-        rprint(f"处理 {task.stage} 任务 {task.task_id} '{Path(task.file_path).name}'") 
-        vlm_check.run(task)
+        vlm_label.run(task)
 
     print(f"{datetime.now()} 处理完成, 等待补充任务... ")
     time.sleep(1)

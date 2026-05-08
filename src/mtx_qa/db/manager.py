@@ -22,7 +22,7 @@ class TaskManager:
         pipe_ver: str | None = None,
     ) -> int:
         """
-        注册一个新批次
+        注册一个新批次，所有任务共享相同的 task_params
         使用当前时间的 Unix 时间戳作为 batch_id
         """
         batch_id = int(time.time())
@@ -42,6 +42,47 @@ class TaskManager:
         self.session.add_all(tasks)
         self.session.commit()
         logger.info(f"成功注册批次 {batch_id}, 共包含 {len(tasks)} 个任务")
+        
+        return batch_id
+
+    def register_tasks(
+        self,
+        task_params_list: list[dict],
+        batch_note: str | None = None,
+        pipe_ver: str | None = None,
+    ) -> int:
+        """
+        注册一个新批次，每个任务可拥有独立的 task_params 配置
+        此时 file_path 应包含在 task_params 中, 所以不需要单独传入
+        
+        Args:
+            file_task_pairs: 列表，每个元素为 (文件路径, 该任务的阶段参数字典)
+            batch_note: 批次备注
+            pipe_ver: 流水线版本号
+        
+        Returns:
+            batch_id: 批次 ID（Unix 时间戳）
+        """
+        if not task_params_list:
+            raise ValueError("file_task_pairs 不能为空")
+
+        batch_id = int(time.time())
+        tasks = []
+
+        for params in task_params_list:
+            task = BatchTask(
+                batch_id=batch_id,
+                batch_note=batch_note,
+                file_path=params.get("file_path", ""),
+                task_params=params, 
+            )
+            if pipe_ver is not None:
+                task.pipe_ver = pipe_ver
+            tasks.append(task)
+
+        self.session.add_all(tasks)
+        self.session.commit()
+        logger.info(f"成功注册批次 {batch_id}, 共包含 {len(tasks)} 个独立参数任务")
         
         return batch_id
 

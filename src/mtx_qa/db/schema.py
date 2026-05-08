@@ -6,7 +6,7 @@ from sqlalchemy import JSON
 from sqlalchemy.ext.mutable import MutableDict
 
 class TaskStage(str, Enum):  # 阶段
-    META = "META"  # 元数据检查
+    # META = "META"  # 元数据检查
     VLM  = "VLM"   # VLM 检测
 
 class TaskStatus(str, Enum):  # 每个阶段经历的状态
@@ -38,7 +38,7 @@ class BatchTask(SQLModel, table=True):
     task_params: dict[str, dict] = Field(default_factory=dict, sa_column=Column(JSON))  # 运行各阶段所需参数
     
     ## Worker 状态, 运行时更新
-    stage: TaskStage = Field(default=TaskStage.META, index=True)  # 当前阶段, 由 worker 在处理时更新
+    stage: TaskStage = Field(default=TaskStage.VLM, index=True)  # 当前阶段, 由 worker 在处理时更新
     status: TaskStatus = Field(default=TaskStatus.PENDING, index=True)  # 当前阶段运行的状态
     stage_status: dict[str, str] = Field(  # 各阶段运行状态
         default_factory=init_stage_status,

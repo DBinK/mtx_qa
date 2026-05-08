@@ -1,41 +1,46 @@
 
+from pathlib import Path
+
 from rich import print as rprint
 
+from mtx_qa.custom.robotera.prepare_tasks import find_clips_from_vid_root
 from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import TaskStage
-from mtx_qa.media.metadata import FilterRules
 from mtx_qa.utils.files import find_files
 from mtx_qa.vlm.config import ModelID
 
-task_params = {
-    
-    TaskStage.META: FilterRules(
-        min_width=720, 
-        min_height=720, 
-        min_duration=4.5, 
-        max_duration=21.5
-    ).model_dump(),
+# 指定输入视频目录 (包含 meta.json 文件)
+src_dir = Path("/home/ubuntu/Synadata_dev/jeff/Synadata/dyn-hamr/ego_hand_videos/202605/")
 
-    TaskStage.VLM: {
-        "model_id": ModelID.VLLM,
-        "max_width": 720,
-        "num_frames": 5,
-        # "interval_sec": 1.0,
-    },
-}
+# vid_root = Path("0505")  # 2134 个片段
+vid_root = Path("0504")  # 138 个片段
 
+vid_dir = src_dir / vid_root
 
-src_dir = "/data/source/test_n100/"
-# src_dir = "/data/source/test_n100/1_Fight2_1148_n51/"
-# src_dir = "/data/source/test_n100/1_Fight3_1024_n49/"
+# 获取所有视频片段信息
+clips_list = find_clips_from_vid_root(vid_dir).unwrap_or([])
 
-paths = find_files(src_dir, suffixes=[".mp4", ".avi", ".mov"])
-rprint(paths[:3])
+params_list: list[dict] = []
+for clip in clips_list:
+    params_list.append({
+        # 批次参数
+        "file_path": clip.path,         # 虽然 clip 已经包含文件路径, VLM Worker 能处理文件了
+
+        # 阶段参数
+        TaskStage.VLM: {
+            "model_id": ModelID.LMS,
+            "num_frames": 5,
+            # "interval_sec": 1,  # 注: num_frames / interval_sec 这两个参数只能二选一
+            "clip_dict": clip.to_dict(),
+        }, 
+    })
+
+rprint(f"找到 {len(clips_list)} 个视频片段")
+rprint(f"注册参数: {params_list[0]}")
 
 tm = TaskManager()
-register_id = tm.register_batch(
-    file_paths=paths, 
-    task_params=task_params, 
-    batch_note="测试100"
+register_id = tm.register_tasks(
+    task_params_list=params_list, 
+    batch_note="测试0504"
 )
 

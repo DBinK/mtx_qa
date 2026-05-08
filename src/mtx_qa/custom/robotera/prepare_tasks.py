@@ -52,7 +52,6 @@ def find_meta_list_for_clips(clip_list: list[Path]) -> Result[list[Path], str]:
 
 
 # === 核心处理函数 ===
-
 def find_clips_from_meta_list(meta_path_list: list[Path]) -> Result[list[ClipInfo], str]:
     """从 meta.json 文件路径列表中提取 ClipInfo 列表（容忍单个文件失败）"""
     clip_list: list[ClipInfo] = []
@@ -69,7 +68,7 @@ def find_clips_from_meta_list(meta_path_list: list[Path]) -> Result[list[ClipInf
             clips: list = data.get("clips", [])
             if isinstance(clips, list):
                 clip_list.extend(
-                    ClipInfo.from_dict(clip, current_root) for clip in clips
+                    ClipInfo.from_dict_with_root(clip, current_root) for clip in clips
                 )
         except (json.JSONDecodeError, OSError, ValueError) as e:
             rprint(f"❌ 处理文件 {meta_path} 失败: {e}")

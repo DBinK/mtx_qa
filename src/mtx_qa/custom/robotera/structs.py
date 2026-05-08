@@ -14,7 +14,7 @@ class ClipInfo(NamedTuple):
     subtask_label: str = ""
 
     @classmethod
-    def from_dict(cls, d: dict, root_path: Path) -> "ClipInfo":
+    def from_dict_with_root(cls, d: dict, root_path: Path) -> "ClipInfo":
         """
         在类方法中统一处理路径拼接
         """
@@ -30,6 +30,13 @@ class ClipInfo(NamedTuple):
             task_label=d.get("task_label", ""),
             subtask_label=d.get("subtask_label", "")
         )
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "ClipInfo":
+        """
+        从字典中创建ClipInfo对象
+        """
+        return cls(**d)
 
     def to_dict(self) -> dict:
         return {
