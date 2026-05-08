@@ -32,7 +32,7 @@ tm.resume_batch(batch_id)
     
 while True:
 
-    tasks = tm.query_runnable_tasks(
+    tasks = tm.query_waiting_tasks(
         cur_stage=TaskStage.META,
         batch_id=batch_id,    # 批次ID
     )
@@ -44,7 +44,7 @@ while True:
         meta_filter.run(task)
 
 
-    tasks = tm.query_runnable_tasks(
+    tasks = tm.query_waiting_tasks(
         cur_stage=TaskStage.VLM,
         prev_stage=TaskStage.META,
         batch_id=batch_id,    # 批次ID

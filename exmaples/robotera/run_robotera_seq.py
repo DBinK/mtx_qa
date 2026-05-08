@@ -25,7 +25,7 @@ batch_id = tm.get_last_batch_id()
 
 # tm.resume_batch(batch_id)
 
-tasks = tm.query_runnable_tasks(
+tasks = tm.query_waiting_tasks(
     cur_stage=TaskStage.VLM,
     batch_id=batch_id,    # 批次ID
 )
@@ -41,7 +41,7 @@ breakpoint()
     
 while True:
 
-    tasks = tm.query_runnable_tasks(
+    tasks = tm.query_waiting_tasks(
         cur_stage=TaskStage.VLM,
         batch_id=batch_id,    # 批次ID
     )

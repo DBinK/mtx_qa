@@ -18,22 +18,41 @@ def process_tasks(max_workers=5, batch_id=None):
 
         while True: 
             # 生产：查询可执行任务
-            tasks = tm.query_runnable_tasks(
+            waiting_tasks = tm.query_waiting_tasks(
                 cur_stage=TaskStage.VLM,
                 batch_id=batch_id,
             )
 
-            if not tasks:
+            if not waiting_tasks:
                 time.sleep(2)  # 无任务时休眠
                 print(f"{datetime.now()} 处理完成, 等待补充任务... ")
                 continue
 
-            logger.info(f"发现 {len(tasks)} 个新任务")
+            logger.info(f"发现 {len(waiting_tasks)} 个新任务")
 
-            for task in tasks:   # 消费：动态提交到线程池
-                executor.submit(safe_run, task)  # 提交任务，非阻塞
 
-            tasks = [] # 清空任务列表
+            working_tasks = tm.query_working_tasks(
+                cur_stage=TaskStage.VLM,
+                batch_id=batch_id,
+            )
+
+            if len(working_tasks) >= max_workers:
+                time.sleep(2)  # 无任务时休眠
+                logger.info(f"{datetime.now()} 处理完成, 批次内任务正在处理中... ")
+                continue
+
+            else:
+                runable_tasks = waiting_tasks[:max_workers - len(working_tasks)]
+                
+                logger.info(f"准备处理 {len(runable_tasks)} 个任务")
+                for task in runable_tasks:
+                    executor.submit(safe_run, task)  # 提交任务，非阻塞
+
+            # 清空任务列表
+            waiting_tasks = []
+            working_tasks = []
+            runable_tasks = []
+
             time.sleep(1)
 
 def safe_run(task: BatchTask):

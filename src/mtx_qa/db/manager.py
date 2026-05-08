@@ -122,7 +122,7 @@ class TaskManager:
                 
                 return list(session.exec(statement).all())
 
-    def query_runnable_tasks(
+    def query_waiting_tasks(
         self,
         cur_stage: TaskStage,
         prev_stage: TaskStage | None = None,
@@ -146,6 +146,39 @@ class TaskManager:
             batch_id=batch_id,
         )
     
+    def query_working_tasks(
+        self,
+        cur_stage: TaskStage,
+        batch_id: int | None = None,
+    ) -> list[BatchTask]:
+        """
+        查询正在处理的任务
+        """
+        # 状态转换要求
+        require = {
+            cur_stage: fsm.WORKING,
+        }
+        return self.query_stage_status(
+            require=require,
+            batch_id=batch_id,
+        )
+
+    def query_done_tasks(
+        self,
+        cur_stage: TaskStage,
+        batch_id: int | None = None,
+    ) -> list[BatchTask]:
+        """
+        查询已完成的任务
+        """
+        # 状态转换要求
+        require = {
+            cur_stage: fsm.DONE,
+        }
+        return self.query_stage_status(
+            require=require,
+            batch_id=batch_id,
+        )
 
     def trans_status(self, task: BatchTask, status: TaskStatus, persist: bool = True):
         """
