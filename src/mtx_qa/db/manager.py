@@ -10,7 +10,7 @@ from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
 from mtx_qa.db.fsm import TaskStateMachine as fsm
 
 class TaskManager:
-    def __init__(self, db_path: str | Path = "data/db/tasks.db") -> None:
+    def __init__(self, db_path: str | Path = "./data/db/tasks.db") -> None:
         """初始化 TaskManager，持有 Database 实例以支持并发 Session"""
         self.db = Database(db_path)
 
@@ -145,23 +145,17 @@ class TaskManager:
             require=require,
             batch_id=batch_id,
         )
-    def persist_task(self, task: BatchTask):
-        """
-        持久化单个任务到数据库
-        """
-        with self.db.session() as session:
-            # 使用 session.add 将对象挂载到当前线程的 session 并更新
-            session.add(task)
-            session.commit()
-            session.refresh(task)
+    
 
     def trans_status(self, task: BatchTask, status: TaskStatus, persist: bool = True):
         """
         执行状态转换。如果 persist 为 True，则立即启动独立事务持久化。
         """
-        fsm.trans(task, status)
-        if persist:
-            self.persist_task(task)
+        with self.db.session() as session:
+            fsm.trans(task, status)
+            if persist:
+                session.commit()
+                session.refresh(task)
 
     def update_task(
         self,
@@ -238,6 +232,7 @@ class TaskManager:
                     (resume_canceled and task.status == st.CANCELED)
                 )
                 if should_resume:
+                    task.retries = 0  # 重置重试次数
                     fsm.unsafe_trans(task, st.PENDING)
                     count += 1
             

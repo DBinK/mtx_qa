@@ -63,7 +63,7 @@ class Database:
         return Session(self.engine)
 
 def create_session(
-    db_path: str | Path = "data/db/tasks.db",
+    db_path: str | Path = "./data/db/tasks.db",
 ) -> Session:
     
     return Database(db_path).create_session()

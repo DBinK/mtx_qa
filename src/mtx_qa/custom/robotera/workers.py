@@ -8,7 +8,7 @@ from mtx_qa.custom.robotera.prompt import build_messages
 from mtx_qa.custom.robotera.structs import ClipInfo, ClipLabel
 
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
-from mtx_qa.db.workers import StageWorker
+from mtx_qa.db.worker import StageWorker
 from mtx_qa.media.sample import extract_frames
 from mtx_qa.utils.log import logger
 from mtx_qa.vlm.b64 import cv2_list_to_base64
@@ -26,6 +26,7 @@ class VLMLabel(StageWorker):
         clip = ClipInfo.from_dict(params["clip_dict"])
 
         # 采样图片
+        vid_path = Path(clip.path)
         max_width = params.get("max_width", 720)
         num_frames = params.get("num_frames", None) 
         interval_sec = params.get("interval_sec", None)
@@ -35,7 +36,7 @@ class VLMLabel(StageWorker):
         assert not (num_frames and interval_sec), "num_frames interval_sec 不能同时指定"   
 
         img_cv2_list = extract_frames(
-            clip.path,
+            vid_path,
             max_width=max_width,
             num_frames=num_frames,
             interval_sec=interval_sec,
@@ -68,7 +69,7 @@ class VLMLabel(StageWorker):
             rprint(f"❌ 英文阶段失败 ({clip.file_name}): {res_en.unwrap_err()}")
             self.manager.update_task(
                 task,
-                status=TaskStatus.RETRY,
+                status=TaskStatus.FAILED,
                 results=result,
                 errors={"msg": res_en.unwrap_err()},
             )
@@ -95,6 +96,6 @@ class VLMLabel(StageWorker):
             status=TaskStatus.SUCCESS,
             results=result,
         )
-
+        logger.info(f"{clip.file_name}: '{label_zh_desc}'")
         return ok(result)
 

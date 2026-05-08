@@ -27,11 +27,7 @@ class StageWorker:
             # 调用子类实现的 process 方法
             self.process(task)
 
-            # 检测是否还能重试
-            if task.status == TaskStatus.FAILED and task.retries < task.max_retries:
-                self.manager.trans_status(task, TaskStatus.RETRY)
-
-        # 如果有任何异常, 则更新任务状态为 FAILED
+        # 如果有任何异常, 则更新任务状态
         except Exception as e:
             self.manager.update_task(
                 task,

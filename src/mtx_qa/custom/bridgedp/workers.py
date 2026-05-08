@@ -5,7 +5,7 @@ from rich import print as rprint
 
 from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
-from mtx_qa.db.workers import StageWorker
+from mtx_qa.db.worker import StageWorker
 from mtx_qa.media.metadata import FilterRules, video_filter
 from mtx_qa.media.sample import extract_frames
 from mtx_qa.utils.log import logger

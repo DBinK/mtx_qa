@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from mtx_qa.db.schema import BatchTask, TaskStatus
+from mtx_qa.utils.log import logger
 
 from rich import print as rprint
 
@@ -24,11 +25,18 @@ class TaskStateMachine:
     }
     @classmethod
     def trans(cls, task: BatchTask, new_status: TaskStatus) -> None:
+        """
+        执行状态转换。
+        """
         if not cls.can_trans(task.status, new_status):
             raise ValueError(f"非法状态: {task.status} -> {new_status}")
         
-        if new_status == cls.st.RETRY and task.retries >= task.max_retries:
-            raise ValueError(f"重试次数已达上限 ({task.retries} >= {task.max_retries})，无法进入重试状态")
+        if new_status == cls.st.RETRY:
+            if task.retries >= task.max_retries:
+                new_status = cls.st.FAILED
+                logger.warning(f"重试次数已达上限 ({task.retries} >= {task.max_retries})，无法进入重试状态")
+            else: 
+                task.retries += 1
 
         now = datetime.now()
         task.status = new_status
@@ -43,9 +51,6 @@ class TaskStateMachine:
         if cls.is_done(new_status):
             task.ended_at = now
 
-        # 增加重试次数：进入重试状态
-        if new_status == cls.st.RETRY:
-            task.retries += 1
 
     @classmethod
     def unsafe_trans(cls, task: BatchTask, new_status: TaskStatus) -> None:
@@ -53,7 +58,14 @@ class TaskStateMachine:
         # 允许从任何状态转换到新状态，但需要确保目标状态是有效的
         if new_status not in (cls.WAITING | cls.WORKING | cls.DONE):
             raise ValueError(f"无效的目标状态: {new_status}")
-        
+                
+        if new_status == cls.st.RETRY:
+            if task.retries >= task.max_retries:
+                new_status = cls.st.FAILED
+                logger.warning(f"重试次数已达上限 ({task.retries} >= {task.max_retries})，无法进入重试状态")
+            else: 
+                task.retries += 1
+
         now = datetime.now()
         old_status = task.status
         task.status = new_status
@@ -72,9 +84,6 @@ class TaskStateMachine:
         if cls.is_done(new_status):
             task.ended_at = now
 
-        # 增加重试次数：进入重试状态
-        if new_status == cls.st.RETRY:
-            task.retries += 1
 
     @classmethod
     def is_waiting(cls, status: TaskStatus) -> bool:
