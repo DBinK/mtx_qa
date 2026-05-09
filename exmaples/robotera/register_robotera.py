@@ -12,10 +12,10 @@ from mtx_qa.vlm.config import ModelID
 # 指定输入视频目录 (包含 meta.json 文件)
 src_dir = Path("/home/ubuntu/Synadata_dev/jeff/Synadata/dyn-hamr/ego_hand_videos/202605/")
 
-# vid_root = Path("0501")
+# vid_root = Path("0501")  # 20436
 # vid_root = Path("0502")  # 
-# vid_root = Path("0503")  # 10142 个片段
-vid_root = Path("0504")  # 138 个片段
+vid_root = Path("0503")  # 10142 个片段
+# vid_root = Path("0504")  # 138 个片段
 # vid_root = Path("0505")  # 2134 个片段
 
 vid_dir = src_dir / vid_root
@@ -38,8 +38,12 @@ for clip in clips_list:
         }, 
     })
 
-rprint(f"找到 {len(clips_list)} 个视频片段")
-rprint(f"注册参数: {params_list[0]}")
+rprint(f"从 {vid_dir.name} 找到 {len(clips_list)} 个视频片段")
+rprint("注册参数: ")
+rprint(params_list[0])
+
+
+input("请按回车确认注册到数据库...")
 
 tm = TaskManager()
 register_id = tm.register_tasks(
