@@ -4,10 +4,12 @@ from rich import print as rprint
 from rich.progress import track
 
 import polars as pl
+import orjson
 
 from nonone import ok, err, Result
 
-from mtx_qa.utils.files import find_files
+from mtx_qa.utils.files import find_files, find_files_parallel
+from mtx_qa.utils.parallel import parallel_map
 from mtx_qa.custom.robotera.structs import ClipInfo
 
 
@@ -54,24 +56,38 @@ def find_meta_list_for_clips(clip_list: list[Path]) -> Result[list[Path], str]:
 # === 核心处理函数 ===
 def find_clips_from_meta_list(meta_path_list: list[Path]) -> Result[list[ClipInfo], str]:
     """从 meta.json 文件路径列表中提取 ClipInfo 列表（容忍单个文件失败）"""
-    clip_list: list[ClipInfo] = []
-    error_meta_path_list: list[Path] = []
-    error_count = 0
-
-    for meta_path in track(meta_path_list, description="从多个 meta.json 文件扫描视频片段..."):
-        meta_path = Path(meta_path)
+    def _process_single_meta(meta_path: Path) -> tuple[Path, list[ClipInfo]]:
+        """单文件处理逻辑抽取，方便并行调用"""
         try:
-            with meta_path.open("r", encoding="utf-8") as f:
-                data: dict = json.load(f)
-
+            # with meta_path.open("r", encoding="utf-8") as f:
+            #     data: dict = json.load(f)
+            data: dict = orjson.loads(meta_path.read_bytes())
+            
             current_root = meta_path.parent.absolute()
             clips: list = data.get("clips", [])
             if isinstance(clips, list):
-                clip_list.extend(
-                    ClipInfo.from_dict_with_root(clip, current_root) for clip in clips
-                )
-        except (json.JSONDecodeError, OSError, ValueError) as e:
+                return meta_path, [ClipInfo.from_dict_with_root(clip, current_root) for clip in clips]
+        
+        except Exception as e:
             rprint(f"❌ 处理文件 {meta_path} 失败: {e}")
+        return meta_path, []
+
+    results = parallel_map(
+        _process_single_meta,
+        meta_path_list,
+        num_workers=None,
+        use_process=False,
+        show_progress=True,
+    )
+
+    clip_list = []
+    error_count = 0
+    error_meta_path_list = []
+    
+    for meta_path, clips in results:
+        if clips:
+            clip_list.extend(clips)
+        else:
             error_count += 1
             error_meta_path_list.append(meta_path)
 
@@ -99,7 +115,8 @@ def find_clips_from_csv(csv_path: Path) -> Result[list[ClipInfo], str]:
 
 def find_clips_from_vid_root(vid_root: Path) -> Result[list[ClipInfo], str]:
     """从视频根目录中扫描所有 meta.json 文件并提取 ClipInfo"""
-    meta_path_list = find_files(vid_root, include=("meta.json",), recursive=True)
+    # meta_path_list = find_files(vid_root, include=("meta.json",), recursive=True)
+    meta_path_list = find_files_parallel(vid_root, include=("meta.json",), recursive=True)
     return find_clips_from_meta_list(meta_path_list)
 
 

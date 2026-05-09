@@ -1,17 +1,15 @@
 
-from pathlib import Path
-from datetime import datetime
 import time
 from concurrent.futures import ThreadPoolExecutor
-from codetiming import Timer
+from datetime import datetime
+from pathlib import Path
 
 from rich import print as rprint
-from rich.progress import Progress
 
+from mtx_qa.custom.robotera.workers import VLMLabel
 from mtx_qa.db.fsm import TaskStateMachine as fsm
 from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
-from mtx_qa.custom.robotera.workers import VLMLabel
 from mtx_qa.utils.log import logger
 
 

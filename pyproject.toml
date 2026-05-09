@@ -16,6 +16,7 @@ dependencies = [
     "nonone>=0.1.10",
     "openai>=2.32.0",
     "opencv-python>=4.13.0.92",
+    "orjson>=3.11.9",
     "polars>=1.40.1",
     "pydantic>=2.13.3",
     "rich>=15.0.0",

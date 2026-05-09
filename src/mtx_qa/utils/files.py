@@ -76,6 +76,46 @@ def find_files(
 
     return files_list
 
+def find_files_parallel(
+    root: str | Path,
+    suffixes: Iterable[str] | None = None,
+    include: Iterable[str] | None = None,
+    recursive: bool = True,
+    filter_fn: FilterFunc | None = None,
+    # verbose: bool = True,
+) -> list[Path]:
+    
+    from mtx_qa.utils.parallel import parallel_map
+    
+    root_path = Path(root)
+    
+    # 统一预处理参数
+    suffix_set = {s.lower() for s in suffixes} if suffixes else None
+    include_list = list(include) if include else None
+
+    # 第一步：获取所有文件路径
+    print(f"开始获取 {root_path.name} 下所有文件路径")
+    if recursive:
+        all_paths = list(root_path.rglob("*"))
+    else:
+        all_paths = list(root_path.glob("*"))
+
+    # 第二步：并行过滤
+    def _filter(path: Path) -> Path | None:
+        if suffix_set is not None and path.suffix.lower() not in suffix_set:
+            return None
+        if include_list is not None and not all(kw in path.name for kw in include_list):
+            return None
+        if filter_fn is not None and not filter_fn(path):
+            return None
+        return path
+
+    print(f"{root_path.name} 总共有 {len(all_paths)} 个文件, 开始筛选")
+    results = parallel_map(_filter, all_paths, show_progress=True)
+    files_list = [p for p in results if p is not None]
+    print(f"{root_path.name} 筛选后共有 {len(files_list)} 个文件")
+    return files_list
+
 
 def find_subdirs(
     root: str | Path,
