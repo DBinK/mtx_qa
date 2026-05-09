@@ -63,7 +63,7 @@ def find_clips_from_meta_list(meta_path_list: list[Path]) -> Result[list[ClipInf
         try:
             with meta_path.open("r", encoding="utf-8") as f:
                 data: dict = json.load(f)
-            
+
             current_root = meta_path.parent.absolute()
             clips: list = data.get("clips", [])
             if isinstance(clips, list):

@@ -83,7 +83,10 @@ def safe_run(task: BatchTask):
         vlm_label.run(task)
     except Exception as e:
         logger.error(f"{task.task_id} {Path(task.file_path).name} failed: {e}")
-
+    finally:
+        # 仅用于调试查看连接数
+        # rprint(tm.db.engine.pool.status()) 
+        pass
 
 if __name__ == "__main__":
     # 初始化全局对象
@@ -106,4 +109,5 @@ if __name__ == "__main__":
     # task = tasks[0]
     # rprint(task)
 
-    process_tasks(96, batch_id)
+    process_tasks(120, batch_id)
+    # process_tasks(16, batch_id)

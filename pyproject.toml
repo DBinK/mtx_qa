@@ -12,6 +12,7 @@ dependencies = [
     "dotenv>=0.9.9",
     "loguru>=0.7.3",
     "minio>=7.2.20",
+    "msgspec>=0.21.1",
     "nonone>=0.1.10",
     "openai>=2.32.0",
     "opencv-python>=4.13.0.92",

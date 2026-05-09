@@ -15,12 +15,8 @@ tm = TaskManager("data/db/tasks.db")
 
 # batch_id = None  # 当 batch_id 为 None 时，查询所有批次
 batch_id = tm.get_last_batch_id()
-
-
-start = time.time()  # 开始时间
-
 totol_tasks_num = len(tm.query_tasks(batch_id))
-done_tasks_num = len(tm.query_done_tasks(TaskStage.VLM, batch_id))
+start = time.time()  # 开始时间
 
 with Progress(
     SpinnerColumn(),
@@ -40,10 +36,17 @@ with Progress(
         # 更新进度条到当前已完成数量
         progress.update(task_id, completed=done_tasks_num)
 
-        # 若全部完成，退出
+        # 检测是否全部完成
         if done_tasks_num >= totol_tasks_num:
-            logger.info("✅ 所有任务已完成！")
-            break
+            progress.console.print("✅ 所有任务已完成！")
+            progress.console.print(f"总耗时: {time.time() - start:.2f}s")
+            # break
+            
+            progress.console.print("正在处理下一批次任务...")
+
+            batch_id = tm.get_last_batch_id()
+            totol_tasks_num = len(tm.query_tasks(batch_id))
+            task_id = progress.add_task("VLM 标注进度", total=totol_tasks_num)
 
         # 查询可执行任务
         # waiting_tasks = tm.query_waiting_tasks(TaskStage.VLM, batch_id=batch_id)
