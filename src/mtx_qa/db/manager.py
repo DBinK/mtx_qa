@@ -7,7 +7,7 @@ from nonone import ok, err, Result
 
 from mtx_qa.db.engine import Database
 from mtx_qa.utils.log import logger
-from sqlmodel import Session, col, desc, select
+from sqlmodel import Session, col, desc, func, select
 
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
 from mtx_qa.db.fsm import TaskStateMachine as fsm
@@ -82,18 +82,94 @@ class TaskManager:
         logger.info(f"成功注册批次 {batch_id}, 共包含 {len(tasks)} 个独立参数任务")
         return batch_id
 
+    def list_batche_id(self) -> list[int]:
+        """ 获取所有批次 ID """
+        with self.db.session() as session:
+            statement = select(BatchTask.batch_id).distinct()
+            return list(session.exec(statement).all())
+
     def get_last_batch_id(self) -> int | None:
+        """ 获取最新批次 ID """
         with self.db.session() as session:
             statement = select(BatchTask.batch_id).order_by(desc(BatchTask.batch_id)).limit(1)
             return session.exec(statement).first()
-        
-    def get_task_by_id(self, task_id: int) -> Result[BatchTask, str]:
+
+    def get_task_by_task_id(self, task_id: int) -> Result[BatchTask, str]:
         """ 通过 task_id 获取单个任务 """
         with self.db.session() as session:
             statement = select(BatchTask).where(BatchTask.task_id == task_id)
             task = session.exec(statement).first()
             return ok(task) if task else err("任务不存在")
-        
+    
+    def get_a_task_by_batch_id(self, batch_id: int) -> Result[BatchTask, str]:
+        """ 通过 batch_id 获取第一个任务 """
+        with self.db.session() as session:
+            statement = select(BatchTask).where(BatchTask.batch_id == batch_id).limit(1)
+            task = session.exec(statement).first()
+            return ok(task) if task else err("任务不存在")
+
+    def count_tasks(
+        self,
+        batch_id: int | None = None,
+        stage: Iterable[TaskStage] | None = None,
+        status: Iterable[TaskStatus] | None = None,
+    ) -> int:
+        with self.db.session() as session:
+            statement = select(BatchTask)
+            if batch_id is not None:
+                statement = statement.where(BatchTask.batch_id == batch_id)
+            if stage:
+                statement = statement.where(col(BatchTask.stage).in_(stage))
+            if status:
+                statement = statement.where(col(BatchTask.status).in_(status))
+            
+            count_statement = select(func.count()).select_from(statement.subquery())
+            return session.exec(count_statement).one()    
+
+    def get_stage_summary(
+        self,
+        batch_id: int | None = None,
+        stages: Iterable[TaskStage] | None = None,
+        with_params: bool = False, 
+    ) -> dict:
+        """
+        获取批次的运行统计信息 (总数, 已处理, 处理中、成功、失败、取消)
+        """
+        summary = {}
+
+        stages = stages or TaskStage  # 如果 stages 为空，则默认查询所有阶段
+        for stage in stages:
+            # 统计各阶段运行信息
+            totol = self.count_tasks(batch_id)
+            done = self.count_tasks(batch_id, status=fsm.DONE)
+            waiting = self.count_tasks(batch_id, status=fsm.WAITING)
+            working = self.count_tasks(batch_id, status=fsm.WORKING)
+            sussess = self.count_tasks(batch_id, status=[TaskStatus.SUCCESS])
+            failed = self.count_tasks(batch_id, status=[TaskStatus.FAILED])
+            cancelled = self.count_tasks(batch_id, status=[TaskStatus.CANCELED])
+            
+            # 组装
+            summary[stage] = {
+                "batch_id": batch_id,
+                "total": totol,
+                "done": done,
+                "waiting": waiting,
+                "working": working,
+                "success": sussess,
+                "failed": failed,
+                "cancelled": cancelled,
+                "task_params": {},
+            }
+
+            # 如果需要，则获取任务参数
+            if batch_id is not None and with_params:
+                ret = self.get_a_task_by_batch_id(batch_id) 
+                if ret.is_ok():
+                    task_params = ret.unwrap().task_params
+                    summary[stage]["task_params"] = task_params
+            
+        return summary
+
     def query_tasks(
         self,
         batch_id: int | None = None,
@@ -323,7 +399,7 @@ class TaskManager:
 
         return exported
     
-    
+
     def export_all(
         self,
         require: dict[TaskStage, set[TaskStatus]] | None = None,
