@@ -8,8 +8,9 @@ from codetiming import Timer
 from rich import print as rprint
 from rich.progress import Progress
 
+from mtx_qa.db.fsm import TaskStateMachine as fsm
 from mtx_qa.db.manager import TaskManager
-from mtx_qa.db.schema import BatchTask, TaskStage
+from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
 from mtx_qa.custom.robotera.workers import VLMLabel
 from mtx_qa.utils.log import logger
 
@@ -35,9 +36,7 @@ def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
                 cur_stage=TaskStage.VLM,
                 batch_id=batch_id,
             )
-
-            waiting_tasks = [task for task in waiting_tasks if task.task_id not in submited_task_ids]
-
+  
             if not waiting_tasks:
 
                 if stop_when_done:
@@ -46,7 +45,7 @@ def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
                     logger.success(f"批次 {batch_id} 处理完成, 共处理 {totol_tasks_num} 个任务, 耗时: {elapsed}s")
                     break 
 
-                time.sleep(2)  # 无任务时休眠
+                time.sleep(1)  # 无任务时休眠
                 print(f"{datetime.now()} 处理完成, 等待补充任务... ")
                 continue
 
@@ -55,20 +54,43 @@ def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
                 batch_id=batch_id,
             )
 
+            # 消费: 筛选可执行任务并提交
             if len(working_tasks) >= max_workers:
-                time.sleep(2)  # 无任务时休眠
+                time.sleep(1)  # 无任务时休眠
                 logger.info("暂无新任务, 批次内任务正在处理中... ")
                 continue
 
-            else:
+            else:          # 筛选已提交任务
+                waiting_tasks = [task for task in waiting_tasks if task.task_id not in submited_task_ids]
+
                 runable_tasks = waiting_tasks[:max_workers - len(working_tasks)]
-                logger.warning(f"提交 {len(runable_tasks)} 个任务到线程池, 剩余 {len(waiting_tasks)} / {totol_tasks_num}")
+                runable_tasks_num = len(runable_tasks)
+                logger.warning(f"提交 {len(runable_tasks)} / {len(submited_task_ids)} 个任务到线程池, 工作中 {len(working_tasks)}, 剩余 {len(waiting_tasks)} / {totol_tasks_num}")
 
                 for task in runable_tasks:
                     executor.submit(safe_run, task)  # 提交任务，非阻塞
                     submited_task_ids.add(task.task_id)
                 
-                time.sleep(2)
+                # 确保任务全部注册上
+                runable_task_ids = {task.task_id for task in runable_tasks}
+                while True:
+                    time.sleep(1)
+                    has_proc_tasks = tm.query_stage_status(
+                        batch_id=batch_id,
+                        require={TaskStage.VLM: fsm.WORKING | fsm.DONE}, 
+                    )
+                    # 已注册的任务 = 运行中+已完成 与 runable_tasks 取交集
+                    has_proc_task_ids = {task.task_id for task in has_proc_tasks}
+                    reg_task_ids = has_proc_task_ids.intersection(runable_task_ids)
+                    reg_tasks_num = len(reg_task_ids)
+
+                    logger.warning(f"正在注册任务, 已注册 {reg_tasks_num}")
+
+                    if reg_tasks_num == runable_tasks_num:
+                        logger.success(f"已完成注册 {reg_tasks_num} 个任务")
+                        break
+
+                # breakpoint()
 
             # 清空任务列表
             waiting_tasks = []
@@ -109,5 +131,5 @@ if __name__ == "__main__":
     # task = tasks[0]
     # rprint(task)
 
-    process_tasks(120, batch_id)
+    process_tasks(96, batch_id)
     # process_tasks(16, batch_id)

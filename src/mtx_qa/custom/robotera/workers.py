@@ -69,6 +69,7 @@ class VLMLabel(StageWorker):
                 status=TaskStatus.FAILED,
                 results=result,
                 errors={"msg": res_str.unwrap_err()},
+                refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
             )
             return err(res_str.unwrap_err())
         
@@ -82,6 +83,7 @@ class VLMLabel(StageWorker):
                 status=TaskStatus.FAILED,
                 results=result,
                 errors={"msg": res_json.unwrap_err()},
+                refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
             )
             return err(res_json.unwrap_err())
 
@@ -105,6 +107,7 @@ class VLMLabel(StageWorker):
             task,
             status=TaskStatus.SUCCESS,
             results=result,
+            refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
         )
         logger.info(f"{clip.file_name}: '{label_zh_desc}'")
         return ok(result)

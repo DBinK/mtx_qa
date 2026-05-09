@@ -17,31 +17,35 @@ class StageWorker:
     stage: TaskStage  # 没有初值, 需在子类声明
 
     def run(self, task: BatchTask):
-        try:
-            # 更新任务状态为 PROCESSING
-            self.manager.update_task(
-                task,
-                TaskStatus.PROCESSING,
-                self.stage,  # 记得在子类赋值 stage 属性
-            )
+        
+        with logger.contextualize(task_id=task.task_id):
 
-            # 调用子类实现的 process 方法
-            self.process(task)
+            try:
+                # 更新任务状态为 PROCESSING (相当于加锁, 不让再次被注册进来)
+                self.manager.update_task(
+                    task,
+                    TaskStatus.PROCESSING,
+                    self.stage,  # 记得在子类赋值 stage 属性
+                )
 
-        # 如果有任何异常, 则更新任务状态
-        except Exception as e:
-            self.manager.update_task(
-                task,
-                status=TaskStatus.FAILED,
-                errors={"msg": str(e)},
-            )
-            logger.error(f"{task.task_id} {Path(task.file_path).name} failed: {e}")
+                # 调用子类实现的 process 方法
+                self.process(task)
 
-        finally:  # 确保保存数据到数据库
-            task.ended_at = datetime.now()
-            self.manager.update_task(task)
+            # 如果有任何异常, 则更新任务状态
+            except Exception as e:
+                self.manager.update_task(
+                    task,
+                    status=TaskStatus.FAILED,
+                    errors={"msg": str(e)},
+                )
+                logger.error(f"{task.task_id} {Path(task.file_path).name} failed: {e}")
+
+            # finally:  # 确保保存数据到数据库
+            #     task.ended_at = datetime.now()
+            #     self.manager.update_task(task)
 
     def process(self, task: BatchTask):
+        """等待子类实现"""
         raise NotImplementedError
 
 

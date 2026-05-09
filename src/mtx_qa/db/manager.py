@@ -2,6 +2,8 @@ import time
 from pathlib import Path
 from collections.abc import Iterable
 
+from nonone import ok, err, Result
+
 from mtx_qa.db.engine import Database
 from mtx_qa.utils.log import logger
 from sqlmodel import Session, col, desc, select
@@ -82,13 +84,23 @@ class TaskManager:
         with self.db.session() as session:
             statement = select(BatchTask.batch_id).order_by(desc(BatchTask.batch_id)).limit(1)
             return session.exec(statement).first()
-
+        
+    def get_task_by_id(self, task_id: int) -> Result[BatchTask, str]:
+        """ 通过 task_id 获取单个任务 """
+        with self.db.session() as session:
+            statement = select(BatchTask).where(BatchTask.task_id == task_id)
+            task = session.exec(statement).first()
+            return ok(task) if task else err("任务不存在")
+        
     def query_tasks(
         self,
         batch_id: int | None = None,
         stage: Iterable[TaskStage] | None = None,
         status: Iterable[TaskStatus] | None = None,
     ) -> list[BatchTask]:
+        """
+        查询任务列表
+        """
         with self.db.session() as session:
             statement = select(BatchTask)
             if batch_id is not None:
@@ -200,6 +212,7 @@ class TaskManager:
         errors: dict | None = None,
         persist: bool = True,
         unsafe: bool = False,
+        refresh: bool = True,
     ):
         """
         更新任务阶段状态到数据库
@@ -231,7 +244,8 @@ class TaskManager:
 
             if persist:
                 session.commit()
-                session.refresh(task)
+                if refresh:
+                    session.refresh(task)
 
     def delete_batch(self, batch_id: int):
         text = input(f"确定要删除批次 {batch_id} 吗? (y/n)")
