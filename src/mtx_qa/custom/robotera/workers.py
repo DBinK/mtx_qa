@@ -55,7 +55,7 @@ class VLMLabel(StageWorker):
             "duration_sec": clip.duration_sec,
             "clip_info": clip.info,
             "desc": "",     # 占位，后续填充
-            "desc_cn": "",  # 占位，后续填充
+            # "desc_cn": "",  # 占位，后续填充
             "task": "",     # 占位，后续填充
         }
              
@@ -90,16 +90,16 @@ class VLMLabel(StageWorker):
         label_en = ClipLabel.from_json(res_str.unwrap())
 
         # --- 旁支：中文翻译 (链式 + 默认值) ---
-        label_zh_desc = (
-            chatbot.chat(f"把下面内容翻译成中文: {label_en.desc}", json_mode=False)
-            # .inspect(rprint)  # 调试语句
-            .unwrap_or("")
-        )
+        # label_zh_desc = (
+        #     chatbot.chat(f"把下面内容翻译成中文: {label_en.desc}", json_mode=False)
+        #     # .inspect(rprint)  # 调试语句
+        #     .unwrap_or("")
+        # )
 
         # --- 组装结果 ---
         result.update({
             "desc": label_en.desc,
-            "desc_cn": label_zh_desc,
+            # "desc_cn": label_zh_desc,
             "task": label_en.task,
         })
 
@@ -109,6 +109,6 @@ class VLMLabel(StageWorker):
             results=result,
             refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
         )
-        logger.info(f"{clip.file_name}: '{label_zh_desc}'")
+        logger.info(f"{clip.file_name}: '{label_en.task}'")
         return ok(result)
 

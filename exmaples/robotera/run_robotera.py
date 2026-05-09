@@ -38,11 +38,10 @@ def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
             )
   
             if not waiting_tasks:
-
                 if stop_when_done:
                     end = time.time()
                     elapsed = end - start
-                    logger.success(f"批次 {batch_id} 处理完成, 共处理 {totol_tasks_num} 个任务, 耗时: {elapsed}s")
+                    logger.success(f"批次 {batch_id} 处理完成, 共处理 {totol_tasks_num} 个任务, 耗时: {elapsed:.0f} sec, 速度: {totol_tasks_num / elapsed:.2f} task/sec")
                     break 
 
                 time.sleep(1)  # 无任务时休眠

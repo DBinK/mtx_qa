@@ -40,13 +40,15 @@ with Progress(
         if done_tasks_num >= totol_tasks_num:
             progress.console.print("✅ 所有任务已完成！")
             progress.console.print(f"总耗时: {time.time() - start:.2f}s")
-            # break
+            break
             
-            progress.console.print("正在处理下一批次任务...")
+            # progress.console.print("正在处理下一批次任务...")
 
-            batch_id = tm.get_last_batch_id()
-            totol_tasks_num = len(tm.query_tasks(batch_id))
-            task_id = progress.add_task("VLM 标注进度", total=totol_tasks_num)
+            # start = time.time()
+            # batch_id = tm.get_last_batch_id()
+            # totol_tasks_num = len(tm.query_tasks(batch_id))
+            # progress.reset(task_id)
+            # progress.update(task_id, total=totol_tasks_num, completed=0)
 
         # 查询可执行任务
         # waiting_tasks = tm.query_waiting_tasks(TaskStage.VLM, batch_id=batch_id)
