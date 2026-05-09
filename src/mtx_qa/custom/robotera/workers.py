@@ -8,6 +8,7 @@ import orjson
 from mtx_qa.custom.robotera.prompt import build_messages
 from mtx_qa.custom.robotera.structs import ClipInfo, ClipLabel
 
+from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
 from mtx_qa.db.worker import StageWorker
 from mtx_qa.media.sample import extract_frames
@@ -18,7 +19,7 @@ from mtx_qa.vlm.config import ModelID, get_config
 
 
 class VLMLabel(StageWorker):
-
+    manager: TaskManager
     stage = TaskStage.VLM
 
     def process(self, task: BatchTask):        

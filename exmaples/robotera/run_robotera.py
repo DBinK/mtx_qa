@@ -112,6 +112,7 @@ if __name__ == "__main__":
     tm = TaskManager("data/db/tasks.db", True)
 
     vlm_label = VLMLabel()
+    vlm_label.manager = tm
 
     batch_id = None  # 当 batch_id 为 None 时，查询所有批次
     # batch_id = tm.get_last_batch_id()
