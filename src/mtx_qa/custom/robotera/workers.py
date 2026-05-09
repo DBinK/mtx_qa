@@ -3,6 +3,7 @@ from pathlib import Path
 
 from nonone import Result, err, ok
 from rich import print as rprint
+import orjson
 
 from mtx_qa.custom.robotera.prompt import build_messages
 from mtx_qa.custom.robotera.structs import ClipInfo, ClipLabel
@@ -52,11 +53,10 @@ class VLMLabel(StageWorker):
         # 初始化结果字段
         result = {
             "src": clip.path,
-            "duration_sec": clip.duration_sec,
-            "clip_info": clip.info,
-            "desc": "",     # 占位，后续填充
-            # "desc_cn": "",  # 占位，后续填充
+            # "clip_info": clip.to_dict(),
             "task": "",     # 占位，后续填充
+            "desc": "",     # 占位，后续填充
+            "desc_cn": "",  # 占位，后续填充
         }
              
         # --- 核心：英文描述 (链式获取 + 解析) ---
@@ -90,16 +90,15 @@ class VLMLabel(StageWorker):
         label_en = ClipLabel.from_json(res_str.unwrap())
 
         # --- 旁支：中文翻译 (链式 + 默认值) ---
-        # label_zh_desc = (
-        #     chatbot.chat(f"把下面内容翻译成中文: {label_en.desc}", json_mode=False)
-        #     # .inspect(rprint)  # 调试语句
-        #     .unwrap_or("")
-        # )
+        label_zh_desc = (
+            chatbot.chat(f"把下面内容翻译成中文: {label_en.desc}", json_mode=False)
+            .unwrap_or("")
+        )
 
         # --- 组装结果 ---
         result.update({
             "desc": label_en.desc,
-            # "desc_cn": label_zh_desc,
+            "desc_cn": label_zh_desc,
             "task": label_en.task,
         })
 

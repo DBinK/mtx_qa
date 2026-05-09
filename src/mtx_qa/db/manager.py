@@ -1,3 +1,4 @@
+import json
 import time
 from pathlib import Path
 from collections.abc import Iterable
@@ -112,6 +113,7 @@ class TaskManager:
                 statement = statement.where(col(BatchTask.status).in_(status))
             
             return list(session.exec(statement).all())
+        
     def query_stage_status(
             self,
             require: dict[TaskStage, set[TaskStatus]],
@@ -286,3 +288,57 @@ class TaskManager:
             
             session.commit()
             logger.success(f"成功恢复 {count} 个任务为 PENDING 状态")
+
+
+    def export_results(
+        self,
+        stage: TaskStage,
+        batch_id: int | None = None,
+        output_path: Path | str | None = None,
+    ) -> list[dict]:
+
+        tasks = self.query_done_tasks(stage, batch_id)
+
+        # 提取结果
+        exported = []
+        for task in tasks:
+            data = {
+                "batch_id": task.batch_id,
+                "task_id": task.task_id,
+                "file_path": task.file_path,
+                "task_params": task.task_params.get(stage.value, {}),
+                "result": task.results.get(stage.value, {}),
+                "errors": task.errors.get(stage.value, {}),
+            }
+            exported.append(data)
+
+        # 可选：写入文件
+        if output_path:
+            output_path = Path(output_path)
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(output_path, "w", encoding="utf-8") as f:
+                json.dump(exported, f, ensure_ascii=False, indent=2)
+
+            logger.info(f"已导出 {len(exported)} 条 {stage.value} 阶段结果到 {output_path}")
+
+        return exported
+    
+    
+    def export_all(
+        self,
+        require: dict[TaskStage, set[TaskStatus]] | None = None,
+        batch_id: int | None = None,
+    ) -> list[dict]:
+        """
+        导出所有结果
+        """
+        if require is None:
+            tasks = self.query_tasks(batch_id=batch_id)
+        else:
+            tasks = self.query_stage_status(require, batch_id)
+        
+        exported = [task.model_dump() for task in tasks]
+
+        logger.info(f"已导出 {len(exported)} 条结果")
+
+        return exported
