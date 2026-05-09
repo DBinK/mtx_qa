@@ -94,7 +94,7 @@ def find_files_parallel(
     include_list = list(include) if include else None
 
     # 第一步：获取所有文件路径
-    print(f"开始获取 {root_path.name} 下所有文件路径")
+    logger.info(f"开始获取 {root_path.name} 下所有文件路径, 可能耗时较长, 请稍候...")
     if recursive:
         all_paths = list(root_path.rglob("*"))
     else:
@@ -110,10 +110,11 @@ def find_files_parallel(
             return None
         return path
 
-    print(f"{root_path.name} 总共有 {len(all_paths)} 个文件, 开始筛选")
+    logger.info(f"{root_path.name} 下总共有 {len(all_paths)} 个文件, 开始筛选")
     results = parallel_map(_filter, all_paths, show_progress=True)
     files_list = [p for p in results if p is not None]
-    print(f"{root_path.name} 筛选后共有 {len(files_list)} 个文件")
+    
+    logger.success(f"{root_path.name} 筛选后共有 {len(files_list)} 个文件")
     return files_list
 
 
