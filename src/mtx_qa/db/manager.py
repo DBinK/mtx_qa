@@ -11,10 +11,11 @@ from sqlmodel import Session, col, desc, select
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
 from mtx_qa.db.fsm import TaskStateMachine as fsm
 
+
 class TaskManager:
-    def __init__(self, db_path: str | Path = "./data/db/tasks.db") -> None:
+    def __init__(self, db_path: str | Path = "./data/db/tasks.db", auto_backup=True) -> None:
         """初始化 TaskManager，持有 Database 实例以支持并发 Session"""
-        self.db = Database(db_path)
+        self.db = Database(db_path, auto_backup)
 
     def register_batch(
         self,

@@ -109,7 +109,7 @@ def safe_run(task: BatchTask):
 
 if __name__ == "__main__":
     # 初始化全局对象
-    tm = TaskManager("data/db/tasks.db")
+    tm = TaskManager("data/db/tasks.db", True)
 
     vlm_label = VLMLabel()
 

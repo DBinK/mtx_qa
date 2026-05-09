@@ -10,10 +10,9 @@ from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
 
 
 # 全局任务管理器实例
-MANAGER = TaskManager()
 
 class StageWorker:
-    manager = MANAGER  # 默认使用全局任务管理器
+    manager: TaskManager
     stage: TaskStage  # 没有初值, 需在子类声明
 
     def run(self, task: BatchTask):

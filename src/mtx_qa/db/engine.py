@@ -1,4 +1,6 @@
 import json
+import time
+import shutil
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -11,11 +13,15 @@ class Database:
     def __init__(
         self,
         db_path: str | Path,
+        backup: bool = True,
         *,
         echo: bool = False,
     ) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+
+        if backup:
+            self.auto_backup(self.db_path)
 
         self.db_url = f"sqlite:///{self.db_path}"
 
@@ -42,6 +48,12 @@ class Database:
         )
 
         self._initialized = False
+    
+    def auto_backup(self, db_path: Path):
+        bak_dir = db_path.parent / "bak"
+        bak_dir.mkdir(parents=True, exist_ok=True)
+        bak_name = f"{db_path.name}_{time.strftime('%m%d_%H%M%S')}.db"
+        shutil.copy(db_path, bak_dir / bak_name)
 
     def init_db(self) -> None:
         """初始化数据库与 WAL 模式"""

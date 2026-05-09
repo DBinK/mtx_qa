@@ -3,7 +3,6 @@ from pathlib import Path
 
 from rich import print as rprint
 
-from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
 from mtx_qa.db.worker import StageWorker
 from mtx_qa.media.metadata import FilterRules, video_filter
