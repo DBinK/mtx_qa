@@ -49,6 +49,7 @@ class FilterResult(BaseModel):
     path: str
     issues: List[str] = []   # 简短标识，用于统计
     reasons: List[str] = []  # 详细描述，用于展示给用户
+    # meta: MediaMetadata
 
 
 def get_video_fps(input_path: str | Path) -> float | None:
@@ -228,7 +229,8 @@ def video_filter(input_path: str | Path, rules: dict | FilterRules) -> FilterRes
         path=input_path_str, 
         passed=is_passed, 
         issues=issues,
-        reasons=reasons
+        reasons=reasons,
+        # meta=meta
     )
 
 

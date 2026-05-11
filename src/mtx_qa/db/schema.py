@@ -6,7 +6,7 @@ from sqlalchemy import JSON
 from sqlalchemy.ext.mutable import MutableDict
 
 class TaskStage(str, Enum):  # 阶段
-    # META = "META"  # 元数据检查
+    META = "META"  # 元数据检查
     VLM  = "VLM"   # VLM 检测
 
 class TaskStatus(str, Enum):  # 每个阶段经历的状态

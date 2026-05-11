@@ -659,6 +659,8 @@ def make_mirror_path(
     输入可以是 str 或 Path，返回 Path。
     如果 mkdir_parents=True，则自动创建父目录（类似 mkdir -p）。
 
+
+
     参数:
       src_file: 源文件路径
       src_root: 源根目录
@@ -688,29 +690,35 @@ def make_mirror_path(
 if __name__ == "__main__":
     from rich import print
 
-    # 示例1: 查找当前 src 目录下的所有Python文件
-    print("当前目录下的所有Python文件:")
-    python_files = find_files("src/", suffixes=[".py"])
-    print(python_files)
+    src_file = Path('datasets/yubobang/b7_260420/daodi_7/bilibili_BV115oYB3Ewy_1080x1920_2221s_seg_2_20s.mp4')
+    src_root = Path('datasets/yubobang/b7_260420/')
+    dst_root = Path('/data/source/yubobang/b7_260420/')
 
-    # 示例2: 查找 src 包含"util"关键字的文件
-    print("\n当前目录下文件名包含'util'的文件:")
-    util_files = find_files("src/", include=["util"])
-    print(util_files)
+    print(make_mirror_path(src_file, src_root, dst_root))
 
-    # 示例3: 查找一级子目录
-    print("\n当前目录的一级子目录:")
-    subdirs = find_subdirs(".", depth=10)
-    print(subdirs)
+    # # 示例1: 查找当前 src 目录下的所有Python文件
+    # print("当前目录下的所有Python文件:")
+    # python_files = find_files("src/", suffixes=[".py"])
+    # print(python_files)
 
-    # 示例4: 使用自定义过滤器查找较大的文件(大于1KB)
-    print("\n当前目录中大于10MB的文件:")
-    large_files = find_files(
-        ".", filter_fn=lambda p: p.is_file() and p.stat().st_size > 1024 * 1024 * 10
-    )
+    # # 示例2: 查找 src 包含"util"关键字的文件
+    # print("\n当前目录下文件名包含'util'的文件:")
+    # util_files = find_files("src/", include=["util"])
+    # print(util_files)
 
-    print(large_files)
+    # # 示例3: 查找一级子目录
+    # print("\n当前目录的一级子目录:")
+    # subdirs = find_subdirs(".", depth=10)
+    # print(subdirs)
 
-    for file in large_files:
-        size = file.stat().st_size
-        print(f"  {file} ({size} bytes)")
+    # # 示例4: 使用自定义过滤器查找较大的文件(大于1KB)
+    # print("\n当前目录中大于10MB的文件:")
+    # large_files = find_files(
+    #     ".", filter_fn=lambda p: p.is_file() and p.stat().st_size > 1024 * 1024 * 10
+    # )
+
+    # print(large_files)
+
+    # for file in large_files:
+    #     size = file.stat().st_size
+    #     print(f"  {file} ({size} bytes)")

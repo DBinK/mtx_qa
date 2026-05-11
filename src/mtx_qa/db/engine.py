@@ -50,6 +50,8 @@ class Database:
         self._initialized = False
     
     def auto_backup(self, db_path: Path):
+        if not db_path.exists():
+            return
         bak_dir = db_path.parent / "bak"
         bak_dir.mkdir(parents=True, exist_ok=True)
         bak_name = f"{db_path.name}_{time.strftime('%m%d_%H%M%S')}.db"

@@ -16,8 +16,6 @@ from mtx_qa.custom.bridgedp.structs import FrameCheckResult
 
 
 class MetaFilter(StageWorker):
-
-    stage = TaskStage.META
     
     def process(self, task: BatchTask):
         assert task.file_path is not None, "file_path is None"  # 已经在外部检查
@@ -25,30 +23,34 @@ class MetaFilter(StageWorker):
         # 读取参数
         params = task.task_params[TaskStage.META]
         meta_rules = FilterRules.model_validate(params)
-        
+
         # 执行元数据检测
         ret_filter = video_filter(task.file_path, meta_rules)
+        
         
         # 更新任务状态
         if ret_filter.passed:
             self.manager.update_task(
                 task,
                 status=TaskStatus.SUCCESS,
+                stage=TaskStage.META,
                 results=ret_filter.model_dump(),
+                # refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
             )
-            logger.success(f"{task.file_path} passed")
+            logger.success(f"{task.file_path} meta passed")
         else:
             self.manager.update_task(
                 task,
                 status=TaskStatus.FAILED,
+                stage=TaskStage.META,
                 results=ret_filter.model_dump(),
                 errors={"msg": ret_filter.reasons},
+                # refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
             )
+            logger.error(f"{task.file_path} meta failed")
 
 
 class VLMCheck(StageWorker):
-
-    stage = TaskStage.VLM
 
     def process(self, task: BatchTask):
         assert task.file_path is not None, "file_path is None"  # 已经在外部检查
@@ -88,7 +90,11 @@ class VLMCheck(StageWorker):
         if ret_str.is_err():
             logger.error(f"VLM 检查失败: {vid_path.name} {ret_str.unwrap_err()}")
             self.manager.update_task(
-                task, status=TaskStatus.RETRY, errors={"msg": ret_str.unwrap_err()}
+                task,
+                status=TaskStatus.FAILED,
+                stage=TaskStage.VLM,
+                errors={"msg": ret_str.unwrap_err()},
+                refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
             )
             return
 
@@ -97,7 +103,11 @@ class VLMCheck(StageWorker):
         if ret_json.is_err():
             logger.error(f"VLM 检查失败: {vid_path.name} {ret_json.unwrap_err()}")
             self.manager.update_task(
-                task, status=TaskStatus.RETRY, errors={"msg": ret_json.unwrap_err()}
+                task,
+                status=TaskStatus.FAILED,
+                stage=TaskStage.VLM,
+                errors={"msg": ret_json.unwrap_err()},
+                refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
             )
             return
 
@@ -106,6 +116,7 @@ class VLMCheck(StageWorker):
         self.manager.update_task(
             task,
             status=TaskStatus.SUCCESS,
+            stage=TaskStage.VLM,
             results=results_dict,
         )
         logger.success(f"VLM 检查成功: {vid_path.name} {check_result.comment}")

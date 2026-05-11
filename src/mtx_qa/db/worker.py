@@ -12,8 +12,9 @@ from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
 # 全局任务管理器实例
 
 class StageWorker:
-    manager: TaskManager
-    stage: TaskStage  # 没有初值, 需在子类声明
+    def __init__(self, manager: TaskManager, stage: TaskStage):
+        self.manager = manager
+        self.stage = stage
 
     def run(self, task: BatchTask):
         
@@ -24,7 +25,7 @@ class StageWorker:
                 self.manager.update_task(
                     task,
                     TaskStatus.PROCESSING,
-                    self.stage,  # 记得在子类赋值 stage 属性
+                    self.stage, 
                 )
 
                 # 调用子类实现的 process 方法
@@ -37,7 +38,7 @@ class StageWorker:
                     status=TaskStatus.FAILED,
                     errors={"msg": str(e)},
                 )
-                logger.error(f"{task.task_id} {Path(task.file_path).name} failed: {e}")
+                logger.error(f"{task.task_id} {Path(task.file_path).name} {self.stage} failed: {e}")
 
             # finally:  # 确保保存数据到数据库
             #     task.ended_at = datetime.now()
