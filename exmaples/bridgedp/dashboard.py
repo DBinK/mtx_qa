@@ -13,6 +13,8 @@ from mtx_qa.utils.log import logger
 # 初始化全局对象
 tm = TaskManager("data/db/tasks.db", False)
 
+cur_stage = TaskStage.META
+
 batch_id = None  # 当 batch_id 为 None 时，查询所有批次
 # batch_id = tm.get_last_batch_id()
 totol_tasks_num = len(tm.query_tasks(batch_id))
@@ -30,7 +32,7 @@ with Progress(
     task_id = progress.add_task("VLM 标注进度", total=totol_tasks_num)
 
     while True:
-        done_tasks = tm.query_done_tasks(TaskStage.VLM, batch_id)
+        done_tasks = tm.query_done_tasks(cur_stage, batch_id)
         done_tasks_num = len(done_tasks)
 
         # 更新进度条到当前已完成数量
@@ -51,8 +53,8 @@ with Progress(
             # progress.update(task_id, total=totol_tasks_num, completed=0)
 
         # 查询可执行任务
-        # waiting_tasks = tm.query_waiting_tasks(TaskStage.VLM, batch_id=batch_id)
-        working_tasks = tm.query_working_tasks(TaskStage.VLM, batch_id)
+        # waiting_tasks = tm.query_waiting_tasks(cur_stage, batch_id=batch_id)
+        working_tasks = tm.query_working_tasks(cur_stage, batch_id)
         
         if working_tasks:
             working = working_tasks[0]

@@ -9,8 +9,12 @@ from mtx_qa.utils.parallel import parallel_map
 from mtx_qa.utils.recorder import JsonlWriter, Recorder
 from mtx_qa.utils.files import make_mirror_path
 
+# batch = "b7_260420"
+# batch = "b8_260427"
+batch = "b9_260504"
+
 bucket = "synadata-source-wlcb"
-prefix = "datasets/yubobang/b7_260420/"
+prefix = f"datasets/yubobang/{batch}/"
 
 print(f"从 {prefix} 获取文件列表中, 可能耗时较久, 请稍候")
 paths = dump_s3_list(
@@ -28,7 +32,7 @@ print(f"采样后数量: {len(sample_paths)}")
 
 input("请按回车确认开始下载...")
 
-target_dir = "/data/source/yubobang/b7_260420/"
+target_dir = f"/data/source/yubobang/{batch}/"
 jsonl_path = "tmp/download.jsonl"
 recorder = Recorder(jsonl_path, writer=JsonlWriter(), auto_timestamp=True)
 

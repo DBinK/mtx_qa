@@ -119,6 +119,6 @@ class VLMCheck(StageWorker):
             stage=TaskStage.VLM,
             results=results_dict,
         )
-        logger.success(f"VLM 检查成功: {vid_path.name} {check_result.comment}")
+        logger.info(f"VLM结果: {vid_path.name} {check_result.comment}")
 
 
