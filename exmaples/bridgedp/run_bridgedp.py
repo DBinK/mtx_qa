@@ -133,8 +133,9 @@ def process_tasks_offline(worker: StageWorker, max_workers=5, batch_id=None, sto
 
         args = []
         for task in waiting_tasks:
-            submited_task_ids.add(task.task_id)
-            args.append((task, worker))
+            if tm.is_runable_tasks(task, worker.stage):
+                submited_task_ids.add(task.task_id)
+                args.append((task, worker))
 
         parallel_map(
             safe_run,
@@ -187,6 +188,7 @@ if __name__ == "__main__":
     # rprint(task)
 
     # process_tasks(meta_filter, 160, batch_id)
-    process_tasks_offline(meta_filter, 16, batch_id)
-
     # process_tasks(vlm_check, 16, batch_id)
+
+    # process_tasks_offline(meta_filter, 16, batch_id)
+    process_tasks_offline(vlm_check, 16, batch_id)
