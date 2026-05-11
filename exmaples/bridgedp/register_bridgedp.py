@@ -29,7 +29,11 @@ task_params = {
 # src_dir = "/data/source/test_n100/1_Fight2_1148_n51/"
 # src_dir = "/data/source/test_n100/1_Fight3_1024_n49/"
 
-src_dir = "/data/source/yubobang/b6_260413/zhiti_6"
+# src_dir = "/data/source/yubobang/b6_260413/zhiti_6"
+# src_dir = "/data/source/yubobang/b7_260420/daodi_7/"
+src_dir = "/data/source/yubobang/b7_260420/"
+# src_dir = "/data/source/yubobang/b8_260427/"
+# src_dir = "/data/source/yubobang/b9_260504/"
 
 paths = find_files(src_dir, suffixes=[".mp4", ".avi", ".mov"])
 

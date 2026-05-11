@@ -40,9 +40,8 @@ class StageWorker:
                 )
                 logger.error(f"{task.task_id} {Path(task.file_path).name} {self.stage} failed: {e}")
 
-            # finally:  # 确保保存数据到数据库
-            #     task.ended_at = datetime.now()
-            #     self.manager.update_task(task)
+            # finally:  
+            #     pass
 
     def process(self, task: BatchTask):
         """等待子类实现"""

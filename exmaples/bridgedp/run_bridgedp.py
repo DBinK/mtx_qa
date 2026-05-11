@@ -63,7 +63,7 @@ def process_tasks(worker: StageWorker, max_workers=5, batch_id=None, stop_when_d
 
                 runable_tasks = waiting_tasks[:max_workers - len(working_tasks)]
                 runable_tasks_num = len(runable_tasks)
-                logger.warning(f"提交 {len(runable_tasks)} / {len(submited_task_ids)} 个任务到线程池, 工作中 {len(working_tasks)}, 剩余 {len(waiting_tasks)} / {totol_tasks_num}")
+                logger.warning(f"提交 {len(runable_tasks)} 个任务到线程池, 工作中 {len(working_tasks)}, 剩余 {len(waiting_tasks)} / {totol_tasks_num}")
 
                 for task in runable_tasks:
                     executor.submit(safe_run, *(task, worker))  # 提交任务，非阻塞
@@ -137,5 +137,5 @@ if __name__ == "__main__":
     # task = tasks[0]
     # rprint(task)
 
-    process_tasks(meta_filter, 160, batch_id)
-    # process_tasks(vlm_check, 16, batch_id)
+    # process_tasks(meta_filter, 160, batch_id)
+    process_tasks(vlm_check, 16, batch_id)

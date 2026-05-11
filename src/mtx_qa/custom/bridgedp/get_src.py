@@ -12,7 +12,7 @@ from mtx_qa.utils.files import make_mirror_path
 bucket = "synadata-source-wlcb"
 prefix = "datasets/yubobang/b7_260420/"
 
-print(f"从 {prefix} 获取文件中, 可能耗时较久, 请稍候")
+print(f"从 {prefix} 获取文件列表中, 可能耗时较久, 请稍候")
 paths = dump_s3_list(
     client=create_minio_client(),
     bucket=bucket,
@@ -22,8 +22,7 @@ paths = dump_s3_list(
 rprint(paths[:3])
 print(f"此处数据数量: {len(paths)}")
 
-
-sample_paths = uniform_sample(paths, 0.01)
+sample_paths = uniform_sample(paths, 0.1)
 print(f"采样后数量: {len(sample_paths)}")
 
 
@@ -34,7 +33,7 @@ jsonl_path = "tmp/download.jsonl"
 recorder = Recorder(jsonl_path, writer=JsonlWriter(), auto_timestamp=True)
 
 args = []
-for path in paths:
+for path in sample_paths:
     download_path = make_mirror_path(path, prefix, target_dir)
     args.append((bucket, path, download_path, recorder))
 

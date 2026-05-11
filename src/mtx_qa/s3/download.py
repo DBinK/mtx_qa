@@ -21,7 +21,7 @@ def download_video_files(
     """
     object_name = Path(object_name)
     download_path = Path(download_path)
-    download_path.mkdir(parents=True, exist_ok=True)
+    download_path.parent.mkdir(parents=True, exist_ok=True)
 
     try:
         client = create_minio_client()
