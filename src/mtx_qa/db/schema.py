@@ -8,6 +8,7 @@ from sqlalchemy.ext.mutable import MutableDict
 class TaskStage(str, Enum):  # 阶段
     META = "META"  # 元数据检查
     VLM  = "VLM"   # VLM 检测
+    MTX  = "MTX"   # MotionX 处理
 
 class TaskStatus(str, Enum):  # 每个阶段经历的状态
     PENDING = "PENDING"       # 待处理 (刚注册进来的, 等待运行)
@@ -32,16 +33,18 @@ class BatchTask(SQLModel, table=True):
     batch_id: int = Field(index=True)         # 批次ID, 同一批次的任务具有相同的 batch_id, 便于分组查询
     batch_note: str | None = Field(default=None, index=True)       # 批次 标记, 例如处理对象名称, 批次名称等, 便于查询和调试
     pipe_ver: str = Field(default="v0.1.0")   # 本次处理算法的版本号
+    priority: int = Field(default=0)          # 优先级, 值越小优先级越高, 可选实现
     task_id: int | None = Field(default=None, primary_key=True)  # 任务ID
     file_path: str = Field(default="", index=True)        # 处理对象的文件路径, 例如视频文件路径, 采样帧文件夹路径等, 便于查询和调试
-    priority: int = Field(default=0)          # 优先级, 值越小优先级越高, 可选实现
     task_params: dict[str, dict] = Field(default_factory=dict, sa_column=Column(JSON))  # 运行各阶段所需参数
     
     ## Worker 状态, 运行时更新
-    stage: TaskStage = Field(default=TaskStage.VLM, index=True)  # 当前阶段, 由 worker 在处理时更新
-    status: TaskStatus = Field(default=TaskStatus.PENDING, index=True)  # 当前阶段运行的状态
+    debug_msg: str = Field(default="")  # 调试信息, 可用于打印临时 LOG 
+    stage: TaskStage = Field(index=True)  # 当前阶段, 由 worker 在处理时更新
+    status: TaskStatus = Field(index=True)  # 当前阶段运行的状态
     stage_status: dict[str, str] = Field(  # 各阶段运行状态
-        default_factory=init_stage_status,
+        # default_factory=init_stage_status,
+        default_factory=dict,
         sa_column=Column(MutableDict.as_mutable(JSON))
     )
         

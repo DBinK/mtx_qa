@@ -1,3 +1,4 @@
+from datetime import datetime
 import json
 import time
 from pathlib import Path
@@ -71,7 +72,10 @@ class TaskManager:
                 batch_note=batch_note,
                 file_path=params.get("file_path", ""),
                 task_params=params,
-                pipe_ver=pipe_ver or ""
+                pipe_ver=pipe_ver or "",
+                stage=TaskStage(list(params.keys())[0]),
+                status=TaskStatus.PENDING,
+                stage_status={stage: TaskStatus.PENDING.value for stage in params.keys()}
             ) for params in task_params_list
         ]
 
@@ -384,6 +388,14 @@ class TaskManager:
                 session.commit()
                 if refresh:
                     session.refresh(task)
+
+    def debug_print(self, task: BatchTask, msg: str):
+        """更新任务的 debug_msg 字段，类似 print，可用于运行时调试"""
+        with self.db.session() as session:
+            session.add(task)  # 重新关联到当前 session（跨 session 安全）
+            task.debug_msg = msg
+            task.updated_at = datetime.now()
+            session.commit()
 
     def delete_batch(self, batch_id: int):
         text = input(f"确定要删除批次 {batch_id} 吗? (y/n)")
