@@ -8,15 +8,30 @@ import json
 
 
 def export_task_to_dict(task: BatchTask) -> dict:
+    META_ret = task.results.get(TaskStage.META, {})
+    VLM_ret = task.results.get(TaskStage.VLM, {})
+    
+    META_passed = META_ret.get("passed", False)
+    META_issues = META_ret.get("issues", [])
+    META_reasons = META_ret.get("reasons", [])
+
+    # VLM = VLM_ret.get("passed", False)  # 下一批换新的解析方式
+    VLM = VLM_ret.get("passed", "")
+    VLM_passed = True if VLM == "pass" else False  
+    VLM_problems = VLM_ret.get("problems", [])
+    VLM_comment = VLM_ret.get("comment", [])
+
     return {
         "batch_id": task.batch_id,
         "task_id": task.task_id,
         "file_path": task.file_path,
         # "task_params": json.dumps(task.task_params, ensure_ascii=False),
-        "META": task.stage_status[TaskStage.META],
-        "VLM": task.stage_status[TaskStage.VLM],
-        "META_ret": json.dumps(task.results.get(TaskStage.META, {}), ensure_ascii=False),
-        "VLM_ret": json.dumps(task.results.get(TaskStage.VLM, {}), ensure_ascii=False),
+        "META_passed": META_passed,
+        "VLM_passed": VLM_passed,
+        "META_issues": json.dumps(META_issues, ensure_ascii=False),
+        "META_reasons": json.dumps(META_reasons, ensure_ascii=False),
+        "VLM_problems": json.dumps(VLM_problems, ensure_ascii=False),
+        "VLM_comment": json.dumps(VLM_comment, ensure_ascii=False),
         "errors": json.dumps(task.errors, ensure_ascii=False),
         "batch_note": task.batch_note,
     }
@@ -49,7 +64,9 @@ def tasks_to_csv(tasks_list: list[dict], output_dir: Path | str):
     output_path = output_dir / f"b{tasks_list[0]['batch_id']}.csv"
     
     df = pl.DataFrame(tasks_list)
+
     df.write_csv(output_path)
+
 
 
 if __name__ == "__main__":

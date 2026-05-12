@@ -18,7 +18,7 @@ ANALYZE_OUTPUT_JSON = """
     这是视频中的一系列视频帧, 大约隔 1s~2s 抽取一帧, 并不是完整连续的画面，请你判断是否满足上面列出的采集要求。
     请你严格按照以下 JSON 结构给出结论（不要输出额外内容）。若 problems 为空，则不用填写该字段：
     {
-    "passed": 值为 "pass" 或 "fail" ,
+    "passed": 值为 "true" 或 "false" ,
     "problems": [
         "no_full_body",            // 如果人体躯干没有大致完整出现在画面中 (脚或手超出画面一点点是允许的)
         "multiple_person",         // 如果画面中有多个人物参与动作或难 以分辨唯一主体
