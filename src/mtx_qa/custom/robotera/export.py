@@ -44,13 +44,13 @@ def export_json(
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
 
-        json_path = output_dir / f"{db_path.stem}.json"
+        json_path = output_dir / f"{batch_id}.json"
         with open(json_path, "wb") as f:
             f.write(orjson.dumps(results, option=orjson.OPT_INDENT_2))
 
         print(f"Saved JSON to: {json_path}")
 
-        jsonl_path = output_dir / f"{db_path.stem}.jsonl"
+        jsonl_path = output_dir / f"{batch_id}.jsonl"
         with open(jsonl_path, "wb") as f:
             for item in results:
                 f.write(orjson.dumps(item))
@@ -59,7 +59,6 @@ def export_json(
         print(f"Saved JSONL to: {jsonl_path}")
 
     return results
-
 
 if __name__ == "__main__":
     from rich import print as rprint  # 仍可保留用于结构化数据打印
