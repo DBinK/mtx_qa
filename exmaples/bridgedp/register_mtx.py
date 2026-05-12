@@ -17,12 +17,12 @@ task_params = {
         max_duration=21.5
     ).model_dump(),
 
-    TaskStage.VLM: {
-        "model_id": ModelID.VLLM,
-        "max_width": 720,
-        "num_frames": 5,
-        # "interval_sec": 1.0,
-    },
+    # TaskStage.VLM: {
+    #     "model_id": ModelID.VLLM,
+    #     "max_width": 720,
+    #     "num_frames": 5,
+    #     # "interval_sec": 1.0,
+    # },
 
     TaskStage.MTX: {
         "save_path": "",   # 稍后填充输出视频路径

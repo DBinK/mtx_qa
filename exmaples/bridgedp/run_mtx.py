@@ -6,7 +6,7 @@ from pathlib import Path
 
 from rich import print as rprint
 
-from mtx_qa.custom.bridgedp.workers import MetaFilter, VLMCheck
+from mtx_qa.custom.bridgedp.workers import MetaFilter, VLMCheck, SynaData
 from mtx_qa.db.fsm import TaskStateMachine as fsm
 from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
@@ -176,6 +176,7 @@ if __name__ == "__main__":
 
     meta_filter = MetaFilter(tm, TaskStage.META)
     vlm_check = VLMCheck(tm, TaskStage.VLM)
+    motionx = SynaData(tm, TaskStage.MTX)
 
     batch_id = None  # 当 batch_id 为 None 时，查询所有批次
     # batch_id = tm.get_last_batch_id()
@@ -196,4 +197,5 @@ if __name__ == "__main__":
     # process_tasks(vlm_check, 16, batch_id)
 
     process_tasks_offline(meta_filter, 16, batch_id)
-    process_tasks_offline(vlm_check, 16, batch_id)
+    # process_tasks_offline(vlm_check, 16, batch_id)
+    process_tasks_offline(motionx, 8, batch_id)

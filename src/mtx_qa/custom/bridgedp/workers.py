@@ -187,29 +187,40 @@ class SynaData(StageWorker):
                             task,
                             status=TaskStatus.SUCCESS,
                             stage=TaskStage.MTX,
-                            results={"save_path": save_path.as_posix()},
+                            results={
+                                "syna_task_id": syna_task_id,
+                                "save_path": save_path.as_posix(),
+                            },
                             refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
                         )
                         logger.info(f"{syna_task_id[:5]} 耗时: {elapsed_time:.2f}s {save_path.as_posix()}")
                         return
                     else:
-                        self.manager.debug_print(task, f"{syna_task_id[:5]}: 获取结果失败")
+                        self.manager.debug_print(
+                            task, f"{syna_task_id[:5]}: 获取结果失败"
+                        )
                         self.manager.update_task(
                             task,
                             status=TaskStatus.FAILED,
                             stage=TaskStage.MTX,
-                            errors={"msg": "获取结果失败"},
+                            errors={
+                                "syna_task_id": syna_task_id,
+                                "msg": "下载结果失败",
+                            },
                             refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
                         )
                         return
-                        
+
                 elif status == "failed":
                     self.manager.debug_print(task, f"{syna_task_id[:5]}: 任务失败")
                     self.manager.update_task(
                         task,
                         status=TaskStatus.FAILED,
                         stage=TaskStage.MTX,
-                        errors={"msg": "云端 Worker 反馈任务失败"},
+                        errors={
+                            "syna_task_id": syna_task_id,
+                            "msg": "云端 Worker 反馈任务失败",
+                        },
                         refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
                     )
                     return
