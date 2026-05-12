@@ -15,7 +15,7 @@ from mtx_qa.utils.log import logger
 from mtx_qa.utils.parallel import parallel_map
 
 
-def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
+def process_tasks_online(worker: StageWorker, max_workers=5, batch_id=None, stop_when_done=True):
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
 
         logger.info(f"启动任务处理线程, 批次ID: {batch_id}")
@@ -33,7 +33,7 @@ def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
             
             # 生产：查询可执行任务
             waiting_tasks = tm.query_waiting_tasks(
-                cur_stage=TaskStage.VLM,
+                cur_stage=worker.stage,
                 batch_id=batch_id,
             )
   
@@ -49,7 +49,7 @@ def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
                 continue
 
             working_tasks = tm.query_working_tasks(
-                cur_stage=TaskStage.VLM,
+                cur_stage=worker.stage,
                 batch_id=batch_id,
             )
 
@@ -64,10 +64,10 @@ def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
 
                 runable_tasks = waiting_tasks[:max_workers - len(working_tasks)]
                 runable_tasks_num = len(runable_tasks)
-                logger.warning(f"提交 {len(runable_tasks)} / {len(submited_task_ids)} 个任务到线程池, 工作中 {len(working_tasks)}, 剩余 {len(waiting_tasks)} / {totol_tasks_num}")
+                logger.warning(f"提交 {len(runable_tasks)} 个任务到线程池, 工作中 {len(working_tasks)}, 剩余 {len(waiting_tasks)} / {totol_tasks_num}")
 
                 for task in runable_tasks:
-                    executor.submit(safe_run, task)  # 提交任务，非阻塞
+                    executor.submit(safe_run, *(task, worker))  # 提交任务，非阻塞
                     submited_task_ids.add(task.task_id)
                 
                 # 确保任务全部注册上
@@ -76,7 +76,7 @@ def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
                     time.sleep(1)
                     has_proc_tasks = tm.query_stage_status(
                         batch_id=batch_id,
-                        require={TaskStage.VLM: fsm.WORKING | fsm.DONE}, 
+                        require={worker.stage: fsm.WORKING | fsm.DONE}, 
                     )
                     # 已注册的任务 = 运行中+已完成 与 runable_tasks 取交集
                     has_proc_task_ids = {task.task_id for task in has_proc_tasks}
@@ -95,6 +95,7 @@ def process_tasks(max_workers=5, batch_id=None, stop_when_done=True):
             waiting_tasks = []
             working_tasks = []
             runable_tasks = []
+
 
 def process_tasks_offline(worker: StageWorker, max_workers=5, batch_id=None, stop_when_done=True):
 
@@ -149,17 +150,19 @@ def process_tasks_offline(worker: StageWorker, max_workers=5, batch_id=None, sto
             show_progress=True,
         )
             
-def safe_run(task: BatchTask):
+            
+def safe_run(task: BatchTask, worker: StageWorker):
     """包裹一层用于捕获线程内的异常"""
     try:
         # logger.info(f"开始处理: {Path(task.file_path).name}")
-        vlm_label.run(task)
+        worker.run(task)
     except Exception as e:
         logger.error(f"{task.task_id} {Path(task.file_path).name} failed: {e}")
     finally:
         # 仅用于调试查看连接数
         # rprint(tm.db.engine.pool.status()) 
         pass
+
 
 if __name__ == "__main__":
     # 初始化全局对象
@@ -182,5 +185,6 @@ if __name__ == "__main__":
     # task = tasks[0]
     # rprint(task)
 
-    process_tasks(96, batch_id)
-    # process_tasks(16, batch_id)
+    # process_tasks_online(vlm_label, 96, batch_id)
+
+    process_tasks_offline(vlm_label, 96, batch_id)
