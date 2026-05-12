@@ -122,3 +122,112 @@ class VLMCheck(StageWorker):
         logger.info(f"VLM结果: {vid_path.name} {check_result.comment}")
 
 
+
+class SynaData(StageWorker):
+    def process(self, task: BatchTask):
+        # 读取文件路径
+        assert task.file_path is not None, "file_path is None"  # 已经在外部检查
+        vid_path = Path(task.file_path)
+        
+        # 读取参数
+        task_param  = task.task_params[TaskStage.MTX]
+        timeout_sec = task_param.get("timeout_sec", 60*3)
+        save_path = Path(task_param["save_path"])
+        syna_worker_name = task_param["worker"]
+        syna_paerams = task_param["params"]
+        
+        # 配置信息
+        load_dotenv(override=True)
+        BASE_URL = os.getenv("BASE_URL")
+        USER = os.getenv("SYNADATA_USERNAME")
+        PWD = os.getenv("SYNADATA_PASSWORD")
+        assert BASE_URL is not None, "请在 .env 中设置 BASE_URL"
+        assert USER is not None, "请在 .env 中设置 SYNADATA_USERNAME"
+        assert PWD is not None, "请在 .env 中设置 SYNADATA_PASSWORD"
+
+        client = SynaDataClient(BASE_URL, USER, PWD)
+        
+        try:
+            syna_task_id = client.run_worker(syna_worker_name, vid_path, syna_paerams)
+            self.manager.debug_print(task, f"{syna_task_id[:5]}: 提交任务成功")
+            
+            status = {}
+            start_time = time.time()
+            while True:
+                time.sleep(1)  # 轮询间隔秒数
+                status_data = client.get_task_status(syna_task_id)
+                status = status_data.get('status')
+                
+                elapsed_time = time.time() - start_time
+                
+                if elapsed_time > timeout_sec:
+                    self.manager.debug_print(task, f"{syna_task_id[:5]}: 超时")
+                    self.manager.update_task(
+                        task,
+                        status=TaskStatus.FAILED,
+                        stage=TaskStage.MTX,
+                        errors={"msg": "超时"},
+                        refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
+                    )
+                    return
+                
+                self.manager.debug_print(task, f"{syna_task_id[:5]}: 状态: {status} 耗时: {elapsed_time:.2f}s")
+                
+                if status == "finished":
+                    self.manager.debug_print(task, f"{syna_task_id[:5]}: 任务完成, 耗时: {elapsed_time:.2f}s")
+                    
+                    result = client.get_results(syna_worker_name, syna_task_id, save_path)
+                    if result:
+                        self.manager.update_task(
+                            task,
+                            status=TaskStatus.SUCCESS,
+                            stage=TaskStage.MTX,
+                            results={
+                                "syna_task_id": syna_task_id,
+                                "save_path": save_path.as_posix(),
+                            },
+                            refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
+                        )
+                        logger.info(f"{syna_task_id[:5]} 耗时: {elapsed_time:.2f}s {save_path.as_posix()}")
+                        return
+                    else:
+                        self.manager.debug_print(
+                            task, f"{syna_task_id[:5]}: 获取结果失败"
+                        )
+                        self.manager.update_task(
+                            task,
+                            status=TaskStatus.FAILED,
+                            stage=TaskStage.MTX,
+                            errors={
+                                "syna_task_id": syna_task_id,
+                                "msg": "下载结果失败",
+                            },
+                            refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
+                        )
+                        return
+
+                elif status == "failed":
+                    self.manager.debug_print(task, f"{syna_task_id[:5]}: 任务失败")
+                    self.manager.update_task(
+                        task,
+                        status=TaskStatus.FAILED,
+                        stage=TaskStage.MTX,
+                        errors={
+                            "syna_task_id": syna_task_id,
+                            "msg": "云端 Worker 反馈任务失败",
+                        },
+                        refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
+                    )
+                    return
+                
+        except Exception as e:
+            self.manager.debug_print(task, f"{00000}: 提交任务失败")
+            self.manager.update_task(
+                task,
+                status=TaskStatus.FAILED,
+                stage=TaskStage.MTX,
+                errors={"msg": str(e)},
+                refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
+            )
+            return
+            
