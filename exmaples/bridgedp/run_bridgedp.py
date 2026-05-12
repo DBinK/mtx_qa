@@ -118,6 +118,13 @@ def process_tasks_offline(worker: StageWorker, max_workers=5, batch_id=None, sto
             batch_id=batch_id,
         )
 
+        # 筛选已提交任务
+        waiting_tasks = [task for task in waiting_tasks if task.task_id not in submited_task_ids]
+
+        # 筛选可执行任务
+        waiting_tasks = [task for task in waiting_tasks if tm.is_runable_tasks(task, worker.stage)]
+
+        # 检查
         if not waiting_tasks:
             if stop_when_done:
                 end = time.time()
@@ -129,13 +136,11 @@ def process_tasks_offline(worker: StageWorker, max_workers=5, batch_id=None, sto
             print(f"{datetime.now()} 处理完成, 等待补充任务... ")
             continue
 
-        waiting_tasks = [task for task in waiting_tasks if task.task_id not in submited_task_ids]
-
+        # 组装任务参数
         args = []
         for task in waiting_tasks:
-            if tm.is_runable_tasks(task, worker.stage):
-                submited_task_ids.add(task.task_id)
-                args.append((task, worker))
+            submited_task_ids.add(task.task_id)
+            args.append((task, worker))
 
         parallel_map(
             safe_run,
