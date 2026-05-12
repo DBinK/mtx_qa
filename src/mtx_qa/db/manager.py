@@ -418,3 +418,29 @@ class TaskManager:
         logger.info(f"已导出 {len(exported)} 条结果")
 
         return exported
+
+
+    def export_to_db(self, new_db_path: Path | str, tasks: list[BatchTask]):
+        new_db = Database(new_db_path, backup=False)
+        
+        with new_db.session() as session:  # 创建全新对象，无 Session 绑定
+            new_tasks = [BatchTask(**task.model_dump()) for task in tasks]
+            session.add_all(new_tasks)
+            session.commit()
+        
+        print(f"成功将 {len(tasks)} 条任务保存到 {new_db_path}")
+
+
+    def export_batchs_to_db(self, output_dir: Path | str):
+        """
+        将指定批次的导出结果保存到数据库
+        """
+        output_dir = Path(output_dir)
+        btask_ids = self.list_batche_id()
+
+        for batch_id in btask_ids:
+            new_db_path = output_dir / f"{batch_id}.db"
+            tasks = self.query_tasks(batch_id)
+            self.export_to_db(new_db_path, tasks)
+
+        logger.info(f"成功将 {len(btask_ids)} 个批次保存到 {output_dir}")
