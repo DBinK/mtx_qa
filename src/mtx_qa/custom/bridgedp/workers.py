@@ -1,6 +1,9 @@
 from datetime import datetime
+import os
 from pathlib import Path
+import time
 
+from dotenv import load_dotenv
 from rich import print as rprint
 
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
@@ -13,6 +16,8 @@ from mtx_qa.vlm.chatbot import ChatBot
 from mtx_qa.vlm.config import get_config
 from mtx_qa.custom.bridgedp.prompt import build_messages
 from mtx_qa.custom.bridgedp.structs import FrameCheckResult
+
+from mtx_qa.custom.bridgedp.client import SynaDataClient
 
 
 class MetaFilter(StageWorker):

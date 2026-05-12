@@ -28,12 +28,11 @@ vid_dir = src_dir / vid_root
 # 获取所有视频片段信息
 clips_list = find_clips_from_vid_root(vid_dir).unwrap_or([])
 
+file_paths: list[Path] = []
 params_list: list[dict] = []
 for clip in clips_list:
+    file_paths.append(Path(clip.path))
     params_list.append({
-        # 批次参数
-        "file_path": clip.path,         # 虽然 clip 已经包含文件路径, VLM Worker 能处理文件了
-
         # 阶段参数
         TaskStage.VLM: {
             "model_id": ModelID.V5090,
@@ -52,6 +51,7 @@ input("请按回车确认注册到数据库...")
 
 tm = TaskManager()
 register_id = tm.register_tasks(
+    file_paths=file_paths,
     task_params_list=params_list, 
     batch_note="测试0504"
 )

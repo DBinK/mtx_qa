@@ -22,7 +22,7 @@ class Problem(str, Enum):
 class FrameCheckResult(BaseModel):
     """视频帧质检结果"""
     # path: str
-    passed: Literal["pass", "fail"]
+    passed: bool
     problems: Optional[List[Problem]] = None
     comment: str | None = None
     description: str | None = None
@@ -30,7 +30,7 @@ class FrameCheckResult(BaseModel):
     # fail 必须有 problems
     @model_validator(mode="after")
     def validate_logic(self):
-        if self.passed == "fail" and not self.problems:
+        if self.passed is False and not self.problems:
             raise ValueError("fail 时必须提供 problems")
         return self
 
