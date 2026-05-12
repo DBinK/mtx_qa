@@ -4,26 +4,26 @@ import csv
 
 import polars as pl
 
-def dump_s3_list(client: Minio , bucket: str, prefix: str, out_csv: str | Path, recursive: bool) -> list[Path]:
+def dump_s3_list(client: Minio, bucket: str, prefix: str, recursive: bool = True, out_csv: str | Path | None = None) -> list[Path]:
     """ 获取 S3 列表并保存到 CSV """
-    out_csv = Path(out_csv)
-    out_csv.parent.mkdir(parents=True, exist_ok=True)  # 确保目录存在
+    paths: list[Path] = []
+    for obj in client.list_objects(bucket, prefix=prefix, recursive=recursive):
+        path = obj.object_name
+        assert path is not None
+        path = Path(path)
+        paths.append(path)
 
-    with open(out_csv, "w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
-        writer.writerow(["name", "path"])
-
-        paths: list[Path] = []
-        for obj in client.list_objects(bucket, prefix=prefix, recursive=recursive):
-            path = obj.object_name
-            assert path is not None
-            path = Path(path)
-            name = path.stem
-            writer.writerow([name, path])
-            paths.append(path)
+    # 统一处理 CSV 写入
+    if out_csv is not None:
+        out_csv = Path(out_csv)
+        out_csv.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_csv, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(["name", "path"])
+            for p in paths:
+                writer.writerow([p.name, p])
 
     print(f"{len(paths)} files dumped to {out_csv}")
-
     return paths
 
 def match_paths_by_name(

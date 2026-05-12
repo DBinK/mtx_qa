@@ -251,8 +251,8 @@ if __name__ == "__main__":
     from mtx_qa.vlm.config import get_config, ModelID
 
     # bot = ChatBot(get_config(ModelID.LMS))
-    # bot = ChatBot(get_config(ModelID.VLLM))
-    bot = ChatBot(get_config(ModelID.V5090))
+    bot = ChatBot(get_config(ModelID.VLLM))
+    # bot = ChatBot(get_config(ModelID.V5090))
     # bot = ChatBot(get_config(ModelID.GO))
     # bot = ChatBot(get_config(ModelID.ALIYUN))
     

@@ -165,8 +165,7 @@ if __name__ == "__main__":
     # 初始化全局对象
     tm = TaskManager("data/db/tasks.db", True)
 
-    vlm_label = VLMLabel()
-    vlm_label.manager = tm
+    vlm_label = VLMLabel(tm, TaskStage.VLM)
 
     # batch_id = None  # 当 batch_id 为 None 时，查询所有批次
     batch_id = tm.get_last_batch_id()

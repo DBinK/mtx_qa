@@ -108,24 +108,83 @@ class TaskManager:
             task = session.exec(statement).first()
             return ok(task) if task else err("任务不存在")
 
+    def reset_a_task(self, task: BatchTask, stage: TaskStage| None = None):
+        """重置任务状态"""
+        if stage is None:
+            task_stages = list(task.stage_status.keys())
+            task.stage = TaskStage(task_stages[0])       # 重置到第一阶段
+            task.status = TaskStatus.PENDING  # 重置为 PENDING
+            task.stage_status = {stage: TaskStatus.PENDING for stage in task_stages}
+            task.results = {}  # 清空结果
+            task.errors = {}   # 清空错误信息
+            self.update_task(task, unsafe=True)
+        else:
+            task.stage = stage
+            task.status = TaskStatus.PENDING
+            task.stage_status.update({stage: TaskStatus.PENDING})
+            task.results.pop(stage, None) 
+            task.errors.pop(stage, None) 
+            self.update_task(task, unsafe=True)
+
+    def is_runable_tasks(self, task: BatchTask, stage: TaskStage):
+        """检查任务在某一阶段是否可运行"""
+        
+        # 如果任务状态不是等待中, 则不能运行
+        if task.stage_status[stage] not in fsm.WAITING:
+            # print(f"任务 {task.task_id} 状态不是等待中, 不能运行")
+            return False
+
+        # 如果任务正在等待, 且在第一个阶段， 则可以运行
+        task_stages = list(task.stage_status.keys())
+        if stage == task_stages[0]:
+            return True
+        
+        # 如果任务正在等待, 且不在第一阶段, 则需要检查前一阶段是否完成
+        prev_stage = task_stages[task_stages.index(stage) - 1]
+
+        if task.stage_status[prev_stage] == TaskStatus.SUCCESS:
+            return True
+        else:
+            # print(f"任务 {task.task_id} 前一阶段 {prev_stage} 状态不是成功, 不能运行")
+            return False
+        
     def count_tasks(
         self,
         batch_id: int | None = None,
         stage: Iterable[TaskStage] | None = None,
         status: Iterable[TaskStatus] | None = None,
     ) -> int:
+        """
+        统计满足条件的任务数量。
+        - 必须指定 stage（用于查询 stage_status 中的阶段）
+        - 若 status 为 None，表示查询该阶段所有任务（只要 stage_status 包含该阶段）
+        - 若 status 非空，则要求该阶段的状态属于给定集合
+        """
+        if stage is None:
+            raise ValueError("必须指定 stage 以查询 stage_status")
+
         with self.db.session() as session:
             statement = select(BatchTask)
             if batch_id is not None:
                 statement = statement.where(BatchTask.batch_id == batch_id)
-            if stage:
-                statement = statement.where(col(BatchTask.stage).in_(stage))
-            if status:
-                statement = statement.where(col(BatchTask.status).in_(status))
-            
-            count_statement = select(func.count()).select_from(statement.subquery())
-            return session.exec(count_statement).one()    
 
+            for s in stage:
+                if status is None:
+                    # 检查 stage_status 是否包含该阶段（即 key 存在）
+                    statement = statement.where(
+                        func.json_type(BatchTask.stage_status, "$." + s.value).is_not(None)
+                    )  # SQLite 中可用 json_type 判断 key 是否存在
+                else:
+                    # 要求该阶段的状态值在指定集合中
+                    statement = statement.where(
+                        col(BatchTask.stage_status)
+                        .op("->>")(s.value)
+                        .in_([st.value for st in status])
+                    )
+
+            count_statement = select(func.count()).select_from(statement.subquery())
+            return session.exec(count_statement).one()
+    
     def get_stage_summary(
         self,
         batch_id: int | None = None,
@@ -140,13 +199,13 @@ class TaskManager:
         stages = stages or TaskStage  # 如果 stages 为空，则默认查询所有阶段
         for stage in stages:
             # 统计各阶段运行信息
-            totol = self.count_tasks(batch_id)
-            done = self.count_tasks(batch_id, status=fsm.DONE)
-            waiting = self.count_tasks(batch_id, status=fsm.WAITING)
-            working = self.count_tasks(batch_id, status=fsm.WORKING)
-            sussess = self.count_tasks(batch_id, status=[TaskStatus.SUCCESS])
-            failed = self.count_tasks(batch_id, status=[TaskStatus.FAILED])
-            cancelled = self.count_tasks(batch_id, status=[TaskStatus.CANCELED])
+            totol = self.count_tasks(batch_id, {stage})
+            done = self.count_tasks(batch_id, {stage}, status=fsm.DONE)
+            waiting = self.count_tasks(batch_id, {stage}, status=fsm.WAITING)
+            working = self.count_tasks(batch_id, {stage}, status=fsm.WORKING)
+            sussess = self.count_tasks(batch_id, {stage}, status=[TaskStatus.SUCCESS])
+            failed = self.count_tasks(batch_id, {stage}, status=[TaskStatus.FAILED])
+            cancelled = self.count_tasks(batch_id, {stage}, status=[TaskStatus.CANCELED])
             
             # 组装
             summary[stage] = {
@@ -158,7 +217,7 @@ class TaskManager:
                 "success": sussess,
                 "failed": failed,
                 "cancelled": cancelled,
-                "task_params": {},
+                # "task_params": {},
             }
 
             # 如果需要，则获取任务参数
@@ -191,10 +250,10 @@ class TaskManager:
             return list(session.exec(statement).all())
         
     def query_stage_status(
-            self,
-            require: dict[TaskStage, set[TaskStatus]],
-            batch_id: int | None = None,
-        ) -> list[BatchTask]:
+        self,
+        require: dict[TaskStage, set[TaskStatus]],
+        batch_id: int | None = None,
+    ) -> list[BatchTask]:
             """
             查询运行记录中的阶段和状态
             """

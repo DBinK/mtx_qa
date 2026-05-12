@@ -25,17 +25,30 @@ task_params = {
 }
 
 
-src_dir = "/data/source/test_n100/"
+# src_dir = "/data/source/test_n100/"
 # src_dir = "/data/source/test_n100/1_Fight2_1148_n51/"
 # src_dir = "/data/source/test_n100/1_Fight3_1024_n49/"
 
+# src_dir = "/data/source/yubobang/b6_260413/zhiti_6"
+# src_dir = "/data/source/yubobang/b7_260420/daodi_7/"
+src_dir = "/data/source/yubobang/b7_260420/"
+# src_dir = "/data/source/yubobang/b8_260427/"
+# src_dir = "/data/source/yubobang/b9_260504/"
+
 paths = find_files(src_dir, suffixes=[".mp4", ".avi", ".mov"])
+
+rprint(f"从 {src_dir} 找到 {len(paths)} 个视频, 前三个文件为:")
 rprint(paths[:3])
 
-tm = TaskManager()
+rprint("注册参数: ")
+rprint(task_params)
+
+input("请按回车确认注册到数据库...")
+
+tm = TaskManager(auto_backup = True)
 register_id = tm.register_batch(
     file_paths=paths, 
     task_params=task_params, 
-    batch_note="测试100"
+    batch_note="yubobang"
 )
 
