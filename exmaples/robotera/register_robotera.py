@@ -20,7 +20,8 @@ from mtx_qa.vlm.config import ModelID
 
 
 src_dir = Path("/home/ubuntu/Synadata_dev/jeff/Synadata/dyn-hamr/ego_hand_videos/202604/")
-vid_root = Path("0417-0426") 
+# vid_root = Path("0417-0426") 
+vid_root = Path("0430") 
 
 vid_dir = src_dir / vid_root
 
