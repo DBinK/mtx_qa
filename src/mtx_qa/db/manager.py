@@ -26,6 +26,18 @@ class TaskManager:
         batch_note: str | None = None,
         pipe_ver: str | None = None,
     ) -> int:
+        """
+        注册一个新批次, 每个任务拥有相同的 task_params 配置
+        
+        Args:
+            file_paths: 列表，每个元素为文件路径
+            task_params: 任务参数字典
+            batch_note: 批次备注
+            pipe_ver: 流水线版本号
+        
+        Returns:
+            batch_id: 批次 ID（Unix 时间戳）
+        """
         batch_id = int(time.time())
         tasks = [
             BatchTask(
@@ -33,7 +45,10 @@ class TaskManager:
                 batch_note=batch_note,
                 file_path=path.as_posix(),
                 task_params=task_params, # type: ignore
-                pipe_ver=pipe_ver or ""
+                pipe_ver=pipe_ver or "",
+                stage=TaskStage(list(task_params.keys())[0]),
+                status=TaskStatus.PENDING,
+                stage_status={stage: TaskStatus.PENDING.value for stage in task_params.keys()}
             ) for path in file_paths
         ]
 
@@ -46,13 +61,13 @@ class TaskManager:
 
     def register_tasks(
         self,
+        file_paths: list[Path],
         task_params_list: list[dict],
         batch_note: str | None = None,
         pipe_ver: str | None = None,
     ) -> int:
         """
         注册一个新批次，每个任务可拥有独立的 task_params 配置
-        此时 file_path 应包含在 task_params 中, 所以不需要单独传入
         
         Args:
             file_task_pairs: 列表，每个元素为 (文件路径, 该任务的阶段参数字典)
@@ -70,13 +85,13 @@ class TaskManager:
             BatchTask(
                 batch_id=batch_id,
                 batch_note=batch_note,
-                file_path=params.get("file_path", ""),
+                file_path=path.as_posix(),
                 task_params=params,
                 pipe_ver=pipe_ver or "",
                 stage=TaskStage(list(params.keys())[0]),
                 status=TaskStatus.PENDING,
                 stage_status={stage: TaskStatus.PENDING.value for stage in params.keys()}
-            ) for params in task_params_list
+            ) for path, params in zip(file_paths, task_params_list)
         ]
 
         with self.db.session() as session:
@@ -114,6 +129,12 @@ class TaskManager:
 
     def reset_a_task(self, task: BatchTask, stage: TaskStage| None = None):
         """重置任务状态"""
+        task.updated_at = datetime.now()
+        task.started_at = None
+        task.ended_at = None
+        task.retries = 0
+        task.debug_msg = ""
+
         if stage is None:
             task_stages = list(task.stage_status.keys())
             task.stage = TaskStage(task_stages[0])       # 重置到第一阶段
