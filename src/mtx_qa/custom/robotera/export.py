@@ -23,21 +23,24 @@ def export_json(
 
     print(f"Exporting batch: {batch_id}")
     # 导出原始结果
-    results = tm.export_results(TaskStage.VLM, batch_id)
+    tasks_data = tm.export_stage_info(TaskStage.VLM, batch_id)
 
     # 可选：解析 clip_info 字段（如果它是字符串形式的 JSON）
-    for item in results:
+    for item in tasks_data:
         if not item.get("result"):
             continue
 
+        item.pop("duration_sec", None)
         item["result"].pop("duration_sec", None)
-
         item["result"].pop("clip_info", None)
         # if isinstance(item["result"]["clip_info"], str):
         #     try:
         #         item["result"]["clip_info"] = orjson.loads(item["result"]["clip_info"])
         #     except Exception as e:
         #         rprint(f"Failed to parse clip_info: {e}")
+
+        item.pop("task_params", None)  # 删掉 task_params 节省空间
+        item.pop("file_path", None)  # 删掉 task_params 节省空间
 
     # 保存为 JSON
     if output_dir is not None:
@@ -46,19 +49,19 @@ def export_json(
 
         json_path = output_dir / f"{batch_id}.json"
         with open(json_path, "wb") as f:
-            f.write(orjson.dumps(results, option=orjson.OPT_INDENT_2))
+            f.write(orjson.dumps(tasks_data, option=orjson.OPT_INDENT_2))
 
         print(f"Saved JSON to: {json_path}")
 
         jsonl_path = output_dir / f"{batch_id}.jsonl"
         with open(jsonl_path, "wb") as f:
-            for item in results:
+            for item in tasks_data:
                 f.write(orjson.dumps(item))
                 f.write(b"\n")
 
         print(f"Saved JSONL to: {jsonl_path}")
 
-    return results
+    return tasks_data
 
 if __name__ == "__main__":
     from rich import print as rprint  # 仍可保留用于结构化数据打印

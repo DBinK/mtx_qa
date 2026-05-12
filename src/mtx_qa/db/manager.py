@@ -366,7 +366,7 @@ class TaskManager:
             logger.success(f"成功恢复 {count} 个任务为 PENDING 状态")
 
 
-    def export_results(
+    def export_stage_info(
         self,
         stage: TaskStage,
         batch_id: int | None = None,
