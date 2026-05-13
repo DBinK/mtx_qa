@@ -15,9 +15,9 @@ def export_task_to_dict(task: BatchTask) -> dict:
     META_issues = META_ret.get("issues", [])
     META_reasons = META_ret.get("reasons", [])
 
-    # VLM = VLM_ret.get("passed", False)  # 下一批换新的解析方式
-    VLM = VLM_ret.get("passed", "")
-    VLM_passed = True if VLM == "pass" else False  
+    VLM_passed = VLM_ret.get("passed", False)  # 换新的解析方式
+    # VLM = VLM_ret.get("passed", "")
+    # VLM_passed = True if VLM == "pass" else False  
     VLM_problems = VLM_ret.get("problems", [])
     VLM_comment = VLM_ret.get("comment", [])
 

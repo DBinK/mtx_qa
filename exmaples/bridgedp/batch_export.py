@@ -12,8 +12,8 @@ if __name__ == "__main__":
     # 初始化全局对象
     # db_path = "data/db/tasks.db"
     # db_path = "data/db/bakm/b7_260420.db"
-    # db_path = "data/db/bakm/b8_260427.db"
-    db_path = "data/db/bakm/b9_260504.db"
+    db_path = "data/db/bakm/b8_260427.db"
+    # db_path = "data/db/bakm/b9_260504.db"
 
     output_dir = "data/exports/"
 
