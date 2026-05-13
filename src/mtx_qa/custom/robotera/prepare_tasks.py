@@ -15,7 +15,7 @@ from mtx_qa.custom.robotera.structs import ClipInfo
 
 # === 底层工具函数 ===
 
-def read_clip_paths_from_csv(csv_path: Path) -> Result[list[Path], str]:
+def from_csv_read_clip_paths(csv_path: Path) -> Result[list[Path], str]:
     """从 CSV 文件读取视频片段路径列表"""
     clip_list: list[Path] = []
 
@@ -28,7 +28,7 @@ def read_clip_paths_from_csv(csv_path: Path) -> Result[list[Path], str]:
     return ok(clip_list)
 
 
-def find_meta_for_clip(clip_path: Path) -> Result[Path, str]:
+def from_clip_path_find_meta_path(clip_path: Path) -> Result[Path, str]:
     """根据视频片段路径找到对应的 meta.json 文件路径"""
     current_dir = clip_path.parent
     while True:
@@ -41,11 +41,11 @@ def find_meta_for_clip(clip_path: Path) -> Result[Path, str]:
     return err(f"未找到 {clip_path} 对应的 meta.json 文件")
 
 
-def find_meta_list_for_clips(clip_list: list[Path]) -> Result[list[Path], str]:
+def from_clip_path_list_find_meta_path_list(clip_list: list[Path]) -> Result[list[Path], str]:
     """根据视频片段路径列表找到对应的 meta.json 文件路径列表"""
     meta_list: list[Path] = []
     for clip_path in track(clip_list, description="查找 meta.json 文件..."):
-        res = find_meta_for_clip(clip_path)
+        res = from_clip_path_find_meta_path(clip_path)
         if res.is_ok():
             meta_list.append(res.unwrap())
         else:
@@ -54,7 +54,7 @@ def find_meta_list_for_clips(clip_list: list[Path]) -> Result[list[Path], str]:
 
 
 # === 核心处理函数 ===
-def find_clips_from_meta_list(meta_path_list: list[Path]) -> Result[list[ClipInfo], str]:
+def from_meta_list_read_clip_info_list(meta_path_list: list[Path]) -> Result[list[ClipInfo], str]:
     """从 meta.json 文件路径列表中提取 ClipInfo 列表（容忍单个文件失败）"""
     def _process_single_meta(meta_path: Path) -> tuple[Path, list[ClipInfo]]:
         """单文件处理逻辑抽取，方便并行调用"""
@@ -102,14 +102,21 @@ def find_clips_from_meta_list(meta_path_list: list[Path]) -> Result[list[ClipInf
     return ok(clip_list)
 
 
+def filter_clip_info_list_by_paths(clip_info_list: list[ClipInfo], clip_path_list: list[Path]):
+    """从视频片段路径列表中提取 ClipInfo 时, 去除多扫出来的的 ClipInfo"""
+    clip_path_set = set(clip_path_list)
+    filter_clip_info_list = [clip for clip in clip_info_list if (Path(clip.path) in clip_path_set)]
+    filter_clip_info_list = list(set(filter_clip_info_list))  # 去重
+    return ok(filter_clip_info_list)
+
 # === 高层组合函数 ===
 
 def find_clips_from_csv(csv_path: Path) -> Result[list[ClipInfo], str]:
     """从 CSV 文件中读取视频片段信息"""
     return (
-        read_clip_paths_from_csv(csv_path)
-        .and_then(find_meta_list_for_clips)
-        .and_then(find_clips_from_meta_list)
+        from_csv_read_clip_paths(csv_path)
+        .and_then(from_clip_path_list_find_meta_path_list)
+        .and_then(from_meta_list_read_clip_info_list)
     )
 
 
@@ -117,9 +124,18 @@ def find_clips_from_vid_root(vid_root: Path) -> Result[list[ClipInfo], str]:
     """从视频根目录中扫描所有 meta.json 文件并提取 ClipInfo"""
     # meta_path_list = find_files(vid_root, include=("meta.json",), recursive=True)
     meta_path_list = find_files_parallel(vid_root, include=("meta.json",), recursive=True)
-    return find_clips_from_meta_list(meta_path_list)
+    return from_meta_list_read_clip_info_list(meta_path_list)
 
 
+def find_clips_from_clip_path_list(clip_path_list: list[Path]) -> Result[list[ClipInfo], str]:
+    """从视频片段路径列表中提取 ClipInfo"""
+    ret = from_clip_path_list_find_meta_path_list(clip_path_list).and_then(
+        from_meta_list_read_clip_info_list
+    )
+    if ret.is_err():
+        return ret
+    filter_ret = filter_clip_info_list_by_paths(ret.unwrap(), clip_path_list)
+    return filter_ret
 
 # === 主程序入口 ===
 
@@ -133,6 +149,10 @@ if __name__ == "__main__":
 
     # for clip in clips_list:
     #     rprint(clip.to_prompt())
+
+    # csv_path = Path("/home/ubuntu/Synadata_dev/summer/0417-0429_data_by_task_labels/xd_40hrs_selection/flexible_garment_folding.csv")
+    # meta_list = find_clips_from_csv(csv_path).unwrap_or([])
+    # rprint(meta_list[:5])
 
     csv_path = Path("/home/ubuntu/Synadata_dev/summer/0417-0429_data_by_task_labels/xd_40hrs_selection/flexible_garment_folding.csv")
     meta_list = find_clips_from_csv(csv_path).unwrap_or([])

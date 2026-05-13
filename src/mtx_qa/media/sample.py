@@ -57,25 +57,25 @@ def extract_frames(
     duration = meta.container.duration if meta.container else None
 
     if src_w is None or src_h is None:
-        raise ValueError(f"视频宽高信息缺失: {input_path.name}")
+        raise ValueError(f"视频宽高信息缺失: {meta.model_dump()}")
 
     fps_expr = None
 
     if interval_sec is not None:
         if interval_sec <= 0:
-            raise ValueError("interval_sec 必须大于 0")
+            raise ValueError(f"interval_sec 必须大于 0: {input_path}")
         fps_expr = f"1/{interval_sec}"
 
     elif num_frames is not None:
         if duration is None or duration <= 0:
-            raise ValueError("视频时长无效，无法均匀抽帧")
+            raise ValueError(f"视频时长无效，无法均匀抽帧: {input_path}")
         fps_expr = f"{num_frames / duration}"
     
     else:
-        raise ValueError("num_frames 和 interval_sec 参数必须且只能指定一个")
+        raise ValueError(f"num_frames 和 interval_sec 参数必须且只能指定一个: {input_path}")
 
     if fps_expr is None:  # 确保 fps_expr 不为 None
-        raise ValueError("无法计算帧率表达式")
+        raise ValueError(f"无法计算帧率表达式: {input_path}")
 
     # 计算缩放后的尺寸, 使用精确的浮点计算，然后确保高度为偶数
     width = min(max_width, src_w)
@@ -110,7 +110,7 @@ def extract_frames(
     )
 
     if pipe.stdout is None:
-        raise RuntimeError("ffmpeg stdout is not piped")
+        raise RuntimeError(f"ffmpeg stdout is not piped: {input_path}")
 
     frame_size = width * height * 3
     frames = []

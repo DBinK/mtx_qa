@@ -66,7 +66,7 @@ def export_json(
 if __name__ == "__main__":
     from rich import print as rprint  # 仍可保留用于结构化数据打印
 
-    db_path = "data/db/tasks.138.db"
+    db_path = "data/db/tasks.db"
     output_dir = "data/exports"
 
     batch_id = -1  # 最新批次

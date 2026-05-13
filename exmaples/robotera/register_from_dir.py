@@ -10,18 +10,25 @@ from mtx_qa.utils.files import find_files
 from mtx_qa.vlm.config import ModelID
 
 # 指定输入视频目录 (包含 meta.json 文件)
-# src_dir = Path("/home/ubuntu/Synadata_dev/jeff/Synadata/dyn-hamr/ego_hand_videos/202605/")
+src_dir = Path("/home/ubuntu/Synadata_dev/jeff/Synadata/dyn-hamr/ego_hand_videos/202605/")
 
 # vid_root = Path("0501")  # 20436
 # vid_root = Path("0502")  # 
 # vid_root = Path("0503")  # 10142 个片段
 # vid_root = Path("0504")  # 138 个片段
 # vid_root = Path("0505")  # 2134 个片段
+# vid_root = Path("0506") 
+# vid_root = Path("0507")  
+# vid_root = Path("0508")  
+# vid_root = Path("0509")  
+# vid_root = Path("0510")  
+# vid_root = Path("0511") 
+vid_root = Path("0512")
 
 
-src_dir = Path("/home/ubuntu/Synadata_dev/jeff/Synadata/dyn-hamr/ego_hand_videos/202604/")
+# src_dir = Path("/home/ubuntu/Synadata_dev/jeff/Synadata/dyn-hamr/ego_hand_videos/202604/")
 # vid_root = Path("0417-0426") 
-vid_root = Path("0430") 
+# vid_root = Path("0430") 
 
 vid_dir = src_dir / vid_root
 
