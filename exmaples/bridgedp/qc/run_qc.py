@@ -168,15 +168,15 @@ if __name__ == "__main__":
     # 定义全局 Pipeline
 
     # 初始化全局对象
-    tm = TaskManager()
+    db_path = "data/db/tasks.db"
+    # db_path = "data/db/bakm/b7_260420.db"
+    # db_path = "data/db/bakm/b8_260427.db"
+    # db_path = "data/db/bakm/b9_260504.db"
 
-
-    # 初始化全局对象
-    tm = TaskManager("data/db/tasks.db", True)
+    tm = TaskManager(db_path, True)
 
     meta_filter = MetaFilter(tm, TaskStage.META)
     vlm_check = VLMCheck(tm, TaskStage.VLM)
-    motionx = SynaData(tm, TaskStage.MTX)
 
     batch_id = None  # 当 batch_id 为 None 时，查询所有批次
     # batch_id = tm.get_last_batch_id()
@@ -197,5 +197,4 @@ if __name__ == "__main__":
     # process_tasks(vlm_check, 16, batch_id)
 
     process_tasks_offline(meta_filter, 16, batch_id)
-    # process_tasks_offline(vlm_check, 16, batch_id)
-    process_tasks_offline(motionx, 8, batch_id)
+    process_tasks_offline(vlm_check, 16, batch_id)

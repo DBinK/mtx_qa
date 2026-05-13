@@ -61,7 +61,6 @@ class ProgressView:
                 stage_progress_map[stage] = progress_task_id
 
             while True:
-
                 for stage in self.config.stages:
                     done = len(self.tm.query_done_tasks(stage, self.config.batch_id))
                     progress.update(stage_progress_map[stage], completed=done)

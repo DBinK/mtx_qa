@@ -14,7 +14,7 @@ from mtx_qa.utils.log import logger
 from mtx_qa.vlm.b64 import cv2_list_to_base64
 from mtx_qa.vlm.chatbot import ChatBot
 from mtx_qa.vlm.config import get_config
-from mtx_qa.custom.bridgedp.prompt import build_messages
+from mtx_qa.custom.bridgedp.prompt_qc import build_messages
 from mtx_qa.custom.bridgedp.structs import FrameCheckResult
 
 from mtx_qa.custom.bridgedp.client import SynaDataClient
@@ -52,7 +52,7 @@ class MetaFilter(StageWorker):
                 errors={"msg": ret_filter.reasons},
                 # refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
             )
-            logger.error(f"{task.file_path} meta failed")
+            logger.error(f"{task.file_path} meta {ret_filter.reasons}")
 
 
 class VLMCheck(StageWorker):
