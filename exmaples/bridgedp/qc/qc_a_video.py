@@ -19,7 +19,7 @@ meta_rules = FilterRules(
     max_duration=21.5
 )
 
-# 定义输入的视频路径 和 要生成的缩略图路径
+# 定义输入的视频路径
 video_path = "tmp/vid/jiawu.mp4"
 
 ret_filter = video_filter(video_path, meta_rules)

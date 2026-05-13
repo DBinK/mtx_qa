@@ -236,4 +236,12 @@ class SynaData(StageWorker):
             )
             return
 
-            
+
+QC_WORKERS = [
+    MetaFilter,
+    VLMCheck,
+]
+
+MTX_WORKERS = [
+    SynaData,
+]
