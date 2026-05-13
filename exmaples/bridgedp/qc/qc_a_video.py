@@ -6,7 +6,7 @@ from mtx_qa.media.sample import extract_frames
 from mtx_qa.vlm.b64 import cv2_list_to_base64
 from mtx_qa.vlm.chatbot import ChatBot
 from mtx_qa.vlm.config import ModelID, get_config
-from mtx_qa.custom.bridgedp.prompt import build_messages
+from mtx_qa.custom.bridgedp.prompt_qc import build_messages
 from mtx_qa.custom.bridgedp.structs import FrameCheckResult
 
 chatbot = ChatBot(get_config(ModelID.ALIYUN), silent=True)
