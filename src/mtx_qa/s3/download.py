@@ -9,8 +9,7 @@ import polars as pl
 
 from mtx_qa.utils.recorder import JsonlWriter, Recorder 
 
-
-def download_video_files(
+def download_files(
     bucket_name: str,
     object_name: str | Path,
     download_path: str | Path,
@@ -53,7 +52,7 @@ def download_video_files(
         # print(f"Failed to download {object_name} to {download_path}: {e}")
         return err(str(e))
     
-def download_video_files_to_dir(
+def download_files_to_dir(
     bucket_name: str,
     object_name: str | Path,
     download_dir: str | Path,
@@ -118,7 +117,7 @@ if __name__ == "__main__":
     args = [(bucket, path, download_dir, recorder) for path in paths]
 
     results = parallel_map(
-        func=download_video_files,
+        func=download_files,
         iterable=args,
         num_workers=2,
         use_process=False,

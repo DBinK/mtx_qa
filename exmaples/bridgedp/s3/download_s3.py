@@ -2,7 +2,7 @@
 from rich import print as rprint
 
 from mtx_qa.s3.client import create_minio_client
-from mtx_qa.s3.download import download_video_files
+from mtx_qa.s3.download import download_files
 from mtx_qa.s3.match import dump_s3_list
 from mtx_qa.utils.maths import uniform_sample
 from mtx_qa.utils.parallel import parallel_map
@@ -45,7 +45,7 @@ for path in sample_paths:
 # input("请按回车确认开始下载...")
 
 results = parallel_map(
-    func=download_video_files,
+    func=download_files,
     iterable=args,
     num_workers=16,
     use_process=False,

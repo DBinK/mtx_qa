@@ -49,6 +49,6 @@ tm = TaskManager(auto_backup = True)
 register_id = tm.register_batch(
     file_paths=paths, 
     task_params=task_params, 
-    batch_note="yubobang"
+    # batch_note="b8_260427"
 )
 

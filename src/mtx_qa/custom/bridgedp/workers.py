@@ -235,4 +235,5 @@ class SynaData(StageWorker):
                 refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
             )
             return
+
             

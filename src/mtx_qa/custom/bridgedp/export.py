@@ -67,6 +67,8 @@ def tasks_to_csv(tasks_list: list[dict], output_dir: Path | str):
 
     df.write_csv(output_path)
 
+    print(f"已导出到 {output_path}")
+
 
 
 if __name__ == "__main__":
@@ -80,5 +82,7 @@ if __name__ == "__main__":
     rets = export_tasks(db_path, -1)
     
     rprint(rets[:3])  # 仅打印前 3 条数据
+
+    input("Press Enter to continue...")
 
     tasks_to_csv(rets, output_dir)
