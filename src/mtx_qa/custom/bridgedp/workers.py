@@ -52,7 +52,7 @@ class MetaFilter(StageWorker):
                 errors={"msg": ret_filter.reasons},
                 # refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
             )
-            logger.error(f"{task.file_path} meta failed")
+            logger.error(f"{task.file_path} meta {ret_filter.reasons}")
 
 
 class VLMCheck(StageWorker):
