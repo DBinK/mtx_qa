@@ -5,7 +5,7 @@ if __name__ == "__main__":
     cfg = ProgressCfg(
         db_path="./data/db/tasks.db",
         batch_id=None,
-        stages=[TaskStage.META, TaskStage.VLM],
+        stages=[TaskStage.VLM],
     )
     view = ProgressView(cfg)
     view.run()
