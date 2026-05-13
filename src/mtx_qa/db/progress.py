@@ -38,7 +38,8 @@ class ProgressView:
     def run(self) -> None:
         total_tasks = len(self.tm.query_tasks(self.config.batch_id))
 
-        stage_task_map: dict[TaskStage, TaskID] = {}
+        stage_progress_map: dict[TaskStage, TaskID] = {}  # 创建进度条ID映射
+        stage_task_done: dict[TaskStage, int] = {}        # 创建已完成任务数映射
 
         start = time.time()
 
@@ -51,20 +52,22 @@ class ProgressView:
             TimeRemainingColumn(compact=False, elapsed_when_finished=True),
         ) as progress:
 
+            # 获取任务总数 (各阶段相同)
+            tasks_total = len(self.tm.query_tasks(self.config.batch_id))
+
             # 创建每个阶段的进度条
             for stage in self.config.stages:
-                stage_total = len(self.tm.query_tasks(self.config.batch_id, stage=[stage]))
-                progress_task_id = progress.add_task(stage.value, total=stage_total)
-                stage_task_map[stage] = progress_task_id
+                progress_task_id = progress.add_task(stage.value, total=tasks_total)
+                stage_progress_map[stage] = progress_task_id
 
             while True:
-                all_done = 0
 
                 for stage in self.config.stages:
                     done = len(self.tm.query_done_tasks(stage, self.config.batch_id))
-                    progress.update(stage_task_map[stage], completed=done)
-                    all_done += done
-
+                    progress.update(stage_progress_map[stage], completed=done)
+                    stage_task_done[stage] = done
+                
+                all_done = sum(stage_task_done.values()) / len(self.config.stages)
                 if all_done >= total_tasks:
                     progress.console.print("全部任务完成")
                     progress.console.print(f"耗时: {time.time() - start:.2f}s")
