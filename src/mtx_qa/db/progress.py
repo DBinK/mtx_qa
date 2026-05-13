@@ -18,17 +18,22 @@ from mtx_qa.db.schema import TaskStage
 
 @dataclass
 class ProgressCfg:
+    """ 进度条配置, 若 BatchID 为 -1 时，则获取最新批次ID """
     db_path: str
     batch_id: int | None
     stages: Sequence[TaskStage]
-    interval: float = 1.0
+    interval: float = 1.0 
     title: str = "任务进度监控"
 
 
 class ProgressView:
     def __init__(self, config: ProgressCfg):
+        """ 创建进度条 """
         self.config = config
         self.tm = TaskManager(config.db_path, False)
+        
+        if config.batch_id == -1:  # 如果批次ID为-1，则获取最新批次ID
+            config.batch_id = self.tm.get_last_batch_id()
 
     def run(self) -> None:
         total_tasks = len(self.tm.query_tasks(self.config.batch_id))
@@ -63,6 +68,8 @@ class ProgressView:
                 if all_done >= total_tasks:
                     progress.console.print("全部任务完成")
                     progress.console.print(f"耗时: {time.time() - start:.2f}s")
+                    summary = self.tm.get_stage_summary(self.config.batch_id, self.config.stages)
+                    progress.console.print(summary)
                     break
 
                 time.sleep(self.config.interval)
@@ -71,7 +78,7 @@ class ProgressView:
 if __name__ == "__main__":
     cfg = ProgressCfg(
         db_path="./data/db/tasks.db",
-        batch_id=1,
+        batch_id=-1,
         stages=[TaskStage.META, TaskStage.VLM],
     )
     view = ProgressView(cfg)

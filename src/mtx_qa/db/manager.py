@@ -234,7 +234,7 @@ class TaskManager:
             
             # 组装
             summary[stage] = {
-                "batch_id": batch_id,
+                "batch_id": batch_id if batch_id is not None else "全部批次",
                 "total": totol,
                 "done": done,
                 "waiting": waiting,
