@@ -79,7 +79,7 @@ def build_messages(b64_chunks: list[list]) -> list:
     messages.extend(build_chunk_messages(b64_chunks))
     return messages
 
-def build_video_action_messages(vid_path: str, act_per_sec = 1/2, frames_per_act = 3, max_width: int = 640) -> list:
+def build_video_action_messages(vid_path: str, sec_per_action = 1/2, frames_per_action = 3, max_width: int = 640) -> list:
     """
     根据视频路径生成用于动作标注的 VLM messages。
 
@@ -92,16 +92,8 @@ def build_video_action_messages(vid_path: str, act_per_sec = 1/2, frames_per_act
     Returns:
         list: 符合 VLM 输入格式的消息列表。
     """
-    # 获取视频元数据
-    meta = get_video_metadata(vid_path)
-    duration = meta.container.duration if meta.container else None
-    rprint(meta)
-
-    if duration is None or duration <= 0:
-        raise ValueError(f"视频时长无效，无法均匀抽帧: {vid_path} {meta}")
-
     # 抽帧
-    interval_sec = act_per_sec / frames_per_act  # 抽帧间隔
+    interval_sec = sec_per_action / frames_per_action  # 抽帧间隔
     frames = extract_frames(vid_path, max_width=max_width, interval_sec=interval_sec)
     total_frames = len(frames)
 
@@ -109,7 +101,7 @@ def build_video_action_messages(vid_path: str, act_per_sec = 1/2, frames_per_act
         raise ValueError("未能从视频中提取任何帧")
 
     # 分块：每 frames_per_act 帧为一组
-    idx_chunks = chunked(list(range(total_frames)), frames_per_act)
+    idx_chunks = chunked(list(range(total_frames)), frames_per_action)
     frames_chunks = [[frames[i] for i in idx_chunk] for idx_chunk in idx_chunks]
     rprint(f"最大宽度为: {max_width} 动作数量为: {len(idx_chunks)}, 抽取的帧数量为: {total_frames}")
 

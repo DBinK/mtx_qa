@@ -49,6 +49,7 @@ def extract_frames(
     """
     input_path = Path(input_path)
 
+    # 从元信息中计算 抽帧的 目标宽高 和 目标FPS 
     meta = get_video_metadata(input_path)
 
     src_w = meta.video.width if meta.video else None
@@ -82,6 +83,7 @@ def extract_frames(
     height = int(round(src_h * width / src_w))
     height = height // 2 * 2  # 确保为偶数，与FFmpeg的-2行为一致
 
+    # 构建 ffmpeg 命令
     base_cmd = [
         "ffmpeg",
         "-nostdin",
@@ -102,6 +104,7 @@ def extract_frames(
         "-"
     ])
 
+    # 抽帧
     pipe = subprocess.Popen(
         base_cmd,
         stdout=subprocess.PIPE,
@@ -139,6 +142,7 @@ def extract_frames(
 
     pipe.wait()
 
+    # 保存帧
     if output_dir is not None:
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -146,11 +150,6 @@ def extract_frames(
 
     return frames
 
-def chunked(data: list, size: int) -> list[list]:
-    return [
-        data[i:i + size]
-        for i in range(0, len(data), size)
-    ]
 
 if __name__ == "__main__":
 
@@ -158,11 +157,11 @@ if __name__ == "__main__":
     from codetiming import Timer
 
     # input_path = r"tmp\Dance11_3 8\Dance11.mp4"
-    # input_path = r"dataset\gg_boom\BV1Eb4y1F7ie_scenes\BV1Eb4y1F7ie_004_05s.mp4"
+    input_path = r"dataset\gg_boom\BV1Eb4y1F7ie_scenes\BV1Eb4y1F7ie_004_05s.mp4"
     # input_path = r"tmp\demo\01\抖音202635-043551.mp4"
     # input_path = r"tmp\demo\01\抖音202635-444707.mp4"
-    # meta = get_video_metadata(input_path)
-    # print(meta)
+    meta = get_video_metadata(input_path)
+    print(meta)
     
     # with Timer("sample_video_average_ffmpeg"):
     #     # sample_video_average_ffmpeg(input_path,10)
@@ -184,37 +183,4 @@ if __name__ == "__main__":
     #     )
     #     print(len(frames))
 
-    vid_path = "/home/ubuntu/Synadata_dev/jeff/Synadata/dyn-hamr/ego_hand_videos/202604/0417-0426/part_001/work-122/clips/家庭服务类/27130/62096_3714_12295.mp4"
-    
-    meta = get_video_metadata(vid_path)
-    duration = meta.container.duration if meta.container else None
-
-    if duration is None or duration <= 0:
-        rprint(meta)
-        raise ValueError(f"视频时长无效，无法均匀抽帧: {vid_path}")
-
-    act_per_sec = 1 / 3  # 动作间隔
-    frames_per_act = 3       # 每个动作抽多少帧
-
-    interval_sec = act_per_sec / frames_per_act
-    # hz = 1 / interval_sec
-    # rprint(f"{hz} Hz")
-
-    frames = extract_frames(vid_path, max_width=640, interval_sec=interval_sec)
-    totol_frames = len(frames)
-
-    frames_idx = list(range(totol_frames))
-
-    idx_chunks = chunked(frames_idx, frames_per_act)
-    rprint(len(idx_chunks))
-    rprint(idx_chunks)
-    
-    frames_chunks = [] 
-    for idx_chunk in idx_chunks:
-       frames_chunks.append(
-           [frames[i] for i in idx_chunk]
-       )
-    
-    # rprint(frames_chunks)
-    
     
