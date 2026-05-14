@@ -32,14 +32,14 @@ def resize_to_min_size(frame: np.ndarray, min_size: int = 720) -> np.ndarray:
     return frame
 
 
-class PyAVSampler:
+class PyAVHandler:
     def __init__(self, video_path: str | Path):
         self.video_path = Path(video_path)
         self.container = av.open(str(self.video_path))
         self.stream = self.container.streams.video[0]
 
     @classmethod
-    def create(cls, video_path: str | Path) -> Result["PyAVSampler", Exception]:
+    def create(cls, video_path: str | Path) -> Result["PyAVHandler", Exception]:
         return try_catch(cls, video_path)
 
     def __enter__(self):
@@ -47,6 +47,21 @@ class PyAVSampler:
 
     def __exit__(self, exc_type: object, exc_val: object, exc_tb: object):
         self.close()
+    
+    def get_fps(self) -> Result[float, Exception]:
+        if self.stream.average_rate is not None and self.stream.average_rate > 0:
+            return ok(float(self.stream.average_rate))
+        return err(ValueError("Invalid or zero FPS"))
+
+    def get_frame_count(self) -> Result[int, Exception]:
+        if self.stream.frames is not None and self.stream.frames > 0:
+            return ok(self.stream.frames)
+        return err(ValueError("Invalid or zero frame count"))
+
+    def get_duration(self) -> Result[float, Exception]:
+        if self.container.duration is not None and self.container.duration > 0:
+            return ok(float(self.container.duration / av.time_base))  # 转换为秒
+        return err(ValueError("Invalid or zero duration"))
     
     def get_metadata(self) -> MediaMetadata:
         """
@@ -201,20 +216,112 @@ class PyAVSampler:
         except Exception as e:
             return err(e)
 
+    def get_frames_by_fps(self, target_fps: float, min_size: int | None = 720) -> Result[dict[float, np.ndarray], Exception]:
+        """
+        按指定FPS均匀抽帧。
+        例如：原视频30秒，target_fps=2，则在0.0, 0.5, 1.0, ..., 29.5秒处抽帧，共60帧。
+        
+        Args:
+            target_fps: 目标抽帧率 (frames per second)
+            min_size: 最小边长，用于降采样，默认720
+        
+        Returns:
+            Result[dict[float, np.ndarray], Exception]: 时间戳到帧的映射字典
+        """
+        if target_fps <= 0:
+            return err(ValueError("Target FPS must be positive"))
+        
+        # 获取视频总时长
+        duration_result = self.get_duration()
+        if duration_result.is_err():
+            return err(duration_result.unwrap_err())
+        
+        duration = duration_result.unwrap()
+        if duration <= 0:
+            return err(ValueError("Invalid video duration"))
+        
+        # 计算时间间隔
+        interval = 1.0 / target_fps
+        
+        # 生成均匀分布的时间点，从0开始，到最后一个完整间隔
+        num_frames = int(duration * target_fps)
+        if num_frames == 0:
+            return ok({})
+        
+        time_points = [i * interval for i in range(num_frames)]
+        # print(time_points)
+
+        # 使用现有的批量时间戳获取方法
+        return self.get_frames_by_times(time_points, min_size)
+    
+    def get_frames_by_num(self, num_frames: int, min_size: int | None = 720) -> Result[dict[float, np.ndarray], Exception]:
+        """
+        按指定帧数均匀抽帧。
+        例如：原视频30秒，num_frames=10，则在0.0, 3.0, 6.0, ..., 27.0秒处抽帧，共10帧。
+        
+        Args:
+            num_frames: 目标抽帧数量
+            min_size: 最小边长，用于降采样，默认720
+        
+        Returns:
+            Result[dict[float, np.ndarray], Exception]: 时间戳到帧的映射字典
+        """
+        if num_frames <= 0:
+            return err(ValueError("Number of frames must be positive"))
+        
+        # 获取视频总时长
+        duration_result = self.get_duration()
+        if duration_result.is_err():
+            return err(duration_result.unwrap_err())
+        
+        duration = duration_result.unwrap()
+        if duration <= 0:
+            return err(ValueError("Invalid video duration"))
+        
+        # 特殊情况：只抽1帧，直接在0秒处抽帧
+        if num_frames == 1:
+            return self.get_frames_by_times([0.0], min_size)
+        
+        # 计算均匀分布的时间点
+        # 在 [0, duration) 区间内均匀分布 num_frames 个点
+        time_points = [i * duration / num_frames for i in range(num_frames)]
+        # print(time_points)
+
+        # 使用现有的批量时间戳获取方法
+        return self.get_frames_by_times(time_points, min_size)
+
 
 if __name__ == "__main__":
     from rich import print as rprint
     from codetiming import Timer
 
+    from mtx_qa.media.sample import extract_frames
+
     vid_path = "/home/ubuntu/Synadata_dev/jeff/Synadata/dyn-hamr/ego_hand_videos/202604/0417-0426/part_001/work-122/clips/家庭服务类/27130/62096_3714_12295.mp4"
     
     with Timer(text="PyAVSampler 耗时: {:.4f}s"):
-        with PyAVSampler(vid_path) as sampler:
-            meta = sampler.get_metadata()
-            rprint(meta)
+        with PyAVHandler(vid_path) as sampler:
+            # meta = sampler.get_metadata()
+            # rprint(meta)
 
-            ret = sampler.get_frame_by_time(1.0, 720)
+            ret = sampler.get_frames_by_num(5, 480)
+            # ret = sampler.get_frames_by_fps(29.97, 720)
             if ret.is_ok():
-                print(ret.unwrap().shape)
+                print(ret.unwrap().keys())
+                print(len(ret.unwrap()))
             else:
                 print(ret.unwrap_err())
+
+    with Timer(text="extract_frames 耗时: {:.4f}s"):
+       frames = extract_frames(vid_path, num_frames=5, max_width=480)
+    #    frames = extract_frames(vid_path, interval_sec=1/29.97, max_width=720)
+       print(len(frames))
+    
+# (mtx-qa) ubuntu@10-60-202-97:~/Synadata_dev/clk/mtx_qa$ /home/ubuntu/Synadata_dev/clk/mtx_qa/.venv/bin/python /home/ubuntu/Synadata_dev/clk/mtx_qa/src/mtx_qa/media/framer.py
+# dict_keys([0.0, 1.72172, 3.44344, 5.165159999999999, 6.88688])
+# 5
+# PyAVSampler 耗时: 1.9211s
+# 5
+# extract_frames 耗时: 0.4469s
+
+# 测试下来总是慢很多, 还是用 ffmpeg 的 cli 包装层 extract_frames 吧

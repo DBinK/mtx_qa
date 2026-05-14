@@ -95,8 +95,9 @@ def extract_frames(
     
     base_cmd.extend([
         "-i", str(input_path),
-        "-vf", f"fps={fps_expr},scale={width}:{height}",        
-        # "-vf", f"fps={fps_expr},scale='min({max_width},iw)':-2",
+        "-vf", f"fps={fps_expr},scale={width}:{height}", 
+        # "-vf", f"scale={width}:{height}", 
+        # "-vf", f"fps={fps_expr}",        
         "-vsync", "vfr",
         "-f", "rawvideo",
         "-pix_fmt", "bgr24",
@@ -162,6 +163,7 @@ if __name__ == "__main__":
     # input_path = r"tmp\demo\01\抖音202635-444707.mp4"
     meta = get_video_metadata(input_path)
     print(meta)
+
     
     # with Timer("sample_video_average_ffmpeg"):
     #     # sample_video_average_ffmpeg(input_path,10)
