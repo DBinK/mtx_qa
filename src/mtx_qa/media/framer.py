@@ -7,6 +7,8 @@ from typing import Iterable
 
 from nonone import ok, err, Result, try_catch
 
+from mtx_qa.media.metadata import AudioMeta, ContainerMeta, MediaMetadata, VideoMeta
+
 def resize_to_min_size(frame: np.ndarray, min_size: int = 720) -> np.ndarray:
     """
     按短边等比例降采样。
@@ -45,6 +47,64 @@ class PyAVSampler:
 
     def __exit__(self, exc_type: object, exc_val: object, exc_tb: object):
         self.close()
+    
+    def get_metadata(self) -> MediaMetadata:
+        """
+        获取当前已打开视频的元数据。
+        直接复用 self.container 避免重复 IO。
+        """
+        # 1. 视频流信息
+        video_meta = None
+        v = self.stream
+        
+        fps = None
+        if isinstance(v.average_rate, fractions.Fraction) and v.average_rate > 0:
+            fps = round(float(v.average_rate), 2)
+        
+        is_vfr = False
+        if v.average_rate and v.base_rate:
+            if abs(float(v.average_rate) - float(v.base_rate)) > 0.1:
+                is_vfr = True
+
+        video_meta = VideoMeta(
+            width=v.width,
+            height=v.height,
+            dar=f"{v.display_aspect_ratio.numerator}:{v.display_aspect_ratio.denominator}" if v.display_aspect_ratio else None,
+            fps=fps,
+            is_vfr=is_vfr,
+            frame_count=v.frames if v.frames > 0 else None,
+            codec=v.codec_context.name,
+            pix_fmt=v.pix_fmt
+        )
+
+        # 2. 音频流信息
+        audio_meta = None
+        if len(self.container.streams.audio) > 0:
+            a = self.container.streams.audio[0]
+            audio_meta = AudioMeta(
+                codec=a.codec_context.name,
+                sample_rate=float(a.sample_rate) if a.sample_rate else None
+            )
+
+        # 3. 容器信息
+        duration = None
+        if self.container.duration is not None:
+            duration = float(self.container.duration / av.time_base)
+
+        container_meta = ContainerMeta(
+            format=self.container.format.name,
+            bitrate=self.container.bit_rate if self.container.bit_rate else None,
+            duration=duration
+        )
+
+        return MediaMetadata(
+            path=self.video_path.as_posix(),
+            success=True,
+            video=video_meta,
+            audio=audio_meta,
+            container=container_meta
+        )
+
 
     def close(self) -> None:
         self.container.close()
@@ -125,7 +185,8 @@ class PyAVSampler:
             self.container.seek(first_pts, stream=self.stream)
             
             for frame in self.container.decode(self.stream):
-                if not isinstance(frame.pts, int): continue
+                if not isinstance(frame.pts, int): 
+                    continue
                 
                 # 检查当前帧是否满足当前目标时间点
                 cur_frame_sec = float(frame.pts * self.stream.time_base)
@@ -142,12 +203,16 @@ class PyAVSampler:
 
 
 if __name__ == "__main__":
+    from rich import print as rprint
     from codetiming import Timer
 
     vid_path = "/home/ubuntu/Synadata_dev/jeff/Synadata/dyn-hamr/ego_hand_videos/202604/0417-0426/part_001/work-122/clips/家庭服务类/27130/62096_3714_12295.mp4"
     
     with Timer(text="PyAVSampler 耗时: {:.4f}s"):
         with PyAVSampler(vid_path) as sampler:
+            meta = sampler.get_metadata()
+            rprint(meta)
+
             ret = sampler.get_frame_by_time(1.0, 720)
             if ret.is_ok():
                 print(ret.unwrap().shape)
