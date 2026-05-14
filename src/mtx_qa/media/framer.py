@@ -324,4 +324,4 @@ if __name__ == "__main__":
 # 5
 # extract_frames 耗时: 0.4469s
 
-# 测试下来总是慢很多, 还是用 ffmpeg 的 cli 包装层 extract_frames 吧
+# 测试下来总是慢很多, 还是用 ffmpeg 的 cli 包装层 extract_frames吧

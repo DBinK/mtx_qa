@@ -3,6 +3,8 @@
 import cv2
 from rich import print as rprint
 
+from mtx_qa.custom.robotera.prepare_tasks import find_clip_info_from_clip_path, from_clip_path_find_meta_path
+from mtx_qa.custom.robotera.structs import ClipInfo
 from mtx_qa.media.metadata import get_video_metadata
 from mtx_qa.media.sample import extract_frames
 from mtx_qa.vlm.b64 import cv2_list_to_base64
@@ -60,7 +62,7 @@ def build_chunk_messages(b64_chunks: list[list]) -> list:
         for i, b64_chunk in enumerate(b64_chunks)
     ]
 
-def build_messages(b64_chunks: list[list]) -> list:
+def build_messages(b64_chunks: list[list], clip_info: ClipInfo) -> list:
     """
     构建视频帧分析消息
     """
@@ -73,9 +75,11 @@ def build_messages(b64_chunks: list[list]) -> list:
             "content": [
                 {"type": "text", "text": prompt},
                 {"type": "text", "text": f"下面是一些例子: {example}"},
+                {"type": "text", "text": f"视频片段的元数据和预标注信息: {clip_info.to_prompt()}"},
             ],
         },
     ]
+    # rprint(messages)  # 打印调试信息
     messages.extend(build_chunk_messages(b64_chunks))
     return messages
 
@@ -92,6 +96,12 @@ def build_video_action_messages(vid_path: str, sec_per_action = 1/2, frames_per_
     Returns:
         list: 符合 VLM 输入格式的消息列表。
     """
+    # 获取视频信息
+    ret_clip_info = find_clip_info_from_clip_path(vid_path)
+    if ret_clip_info.is_err():
+        raise ret_clip_info.unwrap_err()
+    clip_info = ret_clip_info.unwrap()
+
     # 抽帧
     interval_sec = sec_per_action / frames_per_action  # 抽帧间隔
     frames = extract_frames(vid_path, max_width=max_width, interval_sec=interval_sec)
@@ -109,7 +119,7 @@ def build_video_action_messages(vid_path: str, sec_per_action = 1/2, frames_per_
     b64_chunks = [cv2_list_to_base64(chunk) for chunk in frames_chunks]
 
     # 构建 messages
-    return build_messages(b64_chunks)
+    return build_messages(b64_chunks, clip_info)
 
 
 if __name__ == "__main__":
@@ -146,7 +156,6 @@ if __name__ == "__main__":
     res_json = bot.json_loads(res.unwrap())
     if res_json.is_ok():
         json_dict = res_json.unwrap()
-        print("成功获取 JSON")
         # rprint(json_dict)
     else:
         print(f"JSON 解析错误: {res_json.unwrap_err()}")

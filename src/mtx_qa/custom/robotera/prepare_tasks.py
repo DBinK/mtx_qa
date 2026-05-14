@@ -137,8 +137,34 @@ def find_clips_from_clip_path_list(clip_path_list: list[Path]) -> Result[list[Cl
     filter_ret = filter_clip_info_list_by_paths(ret.unwrap(), clip_path_list)
     return filter_ret
 
-# === 主程序入口 ===
+# 单文件查询函数
+def find_clip_info_from_clip_path(clip_path: str | Path) -> Result[ClipInfo, Exception]:
+    clip_path = Path(clip_path)
+    meta_path = clip_path.parent / "meta.json"
+    if not meta_path.exists():
+        return err(FileNotFoundError(f"{meta_path} 不存在"))
+    
+    try:
+        data: dict = orjson.loads(meta_path.read_bytes())
 
+        clips: list[dict] = data.get("clips", [])
+        
+        for clip in clips:
+            if clip_path.name != clip.get("file_name"):
+                continue
+            current_root = meta_path.parent.absolute()
+            clip_info = ClipInfo.from_dict_with_root(clip, current_root)
+            
+            return ok(clip_info)
+            
+    except Exception as e:
+        rprint(f"❌ 处理文件 {meta_path} 失败: {e}")
+        return err(e)
+    
+    return err(ValueError(f"未在 {meta_path} 中找到匹配 {clip_path.name} 的 clip 条目"))
+
+
+# === 主程序入口 ===
 if __name__ == "__main__":
 
     # vid_root = Path("data/housework")
@@ -154,6 +180,11 @@ if __name__ == "__main__":
     # meta_list = find_clips_from_csv(csv_path).unwrap_or([])
     # rprint(meta_list[:5])
 
-    csv_path = Path("/home/ubuntu/Synadata_dev/summer/0417-0429_data_by_task_labels/xd_40hrs_selection/flexible_garment_folding.csv")
-    meta_list = find_clips_from_csv(csv_path).unwrap_or([])
-    rprint(meta_list[:5])
+    # csv_path = Path("/home/ubuntu/Synadata_dev/summer/0417-0429_data_by_task_labels/xd_40hrs_selection/flexible_garment_folding.csv")
+    # meta_list = find_clips_from_csv(csv_path).unwrap_or([])
+    # rprint(meta_list[:5])
+
+    vid_path = "/home/ubuntu/Synadata_dev/jeff/Synadata/dyn-hamr/ego_hand_videos/202604/0417-0426/part_001/work-122/clips/家庭服务类/27130/62096_3714_12295.mp4"
+    ret = find_clip_info_from_clip_path(vid_path)
+    if ret.is_ok():
+        rprint(ret.unwrap())

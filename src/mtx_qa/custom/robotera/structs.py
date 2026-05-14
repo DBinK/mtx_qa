@@ -53,7 +53,7 @@ class ClipInfo(NamedTuple):
         clip_dict = self.to_dict()
         clip_dict.pop("path")
         clip_dict.pop("file_name")
-        clip_info_str = json.dumps(clip_dict, ensure_ascii=False, indent=4)
+        clip_info_str = json.dumps(clip_dict, ensure_ascii=False)
         return clip_info_str
 
     @property
