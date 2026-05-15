@@ -74,7 +74,8 @@ class ChatBot:
             return ok(json.loads(json_res.unwrap()))
         except json.JSONDecodeError as e:
             if not self.silent:
-                print("解析提取的JSON字符串失败")
+                error_str = str(e)
+                rprint(f"解析提取的JSON字符串失败: {error_str}")
             return err(e)
 
     # ===================== 公共辅助函数 =====================
@@ -237,8 +238,8 @@ class ChatBot:
             
         text, _ = stream_res.unwrap()
 
-        if json_mode:
-            return self.extract_json(text)
+        # if json_mode:
+        #     return self.extract_json(text)
 
         return ok(text)
 

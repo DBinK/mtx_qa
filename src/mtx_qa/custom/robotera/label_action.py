@@ -1,7 +1,7 @@
 
-
-
+import json_repair
 from rich import print as rprint
+
 from mtx_qa.vlm.chatbot import ChatBot
 from mtx_qa.vlm.config import get_config, ModelID
 from mtx_qa.custom.robotera.prompt_action import build_video_action_messages
@@ -22,24 +22,32 @@ def label_video_action(vid_path: str, act_per_sec: float = 1.0, frames_per_act: 
     # model_id = ModelID.GO
     # model_id = ModelID.VLLM
     model_id = ModelID.V5090
-    bot = ChatBot(get_config(model_id))
+    # bot = ChatBot(get_config(model_id), False)
+    bot = ChatBot(get_config(model_id), True)
     
     messages = build_video_action_messages(vid_path, act_per_sec, frames_per_act)
-    res = bot.chat_with_messages(messages, True).and_then(bot.json_loads)
+    res = bot.chat_with_messages(messages, True).try_and_then(json_repair.loads)
 
     # 使用 Result 接口的最佳实践
     if res.is_ok():
+        parsed_data = res.unwrap()
         resp_dict = {
             "video_path": vid_path,
             "actions": [],
         }
-        resp_dict.update(res.unwrap())
+        
+        # 确保parsed_data是字典类型后再更新resp_dict
+        if isinstance(parsed_data, dict):
+            resp_dict.update(parsed_data)
+        else:
+            return None
+            
         if translate:
             _ = bot.chat(f"翻译成中文 \n {resp_dict}")
         rprint(f"动作标注完成: {vid_path} ")
         return resp_dict
     else:
-        print(f"请求发生错误: {res.unwrap_err()}")
+        rprint(f"请求发生错误: {vid_path} {res.unwrap_err()}")
         return None
     
 
@@ -100,4 +108,3 @@ if __name__ == "__main__":
         rprint(f"保存结果到: {rets_json}")
     
     rprint(ret_list)
-

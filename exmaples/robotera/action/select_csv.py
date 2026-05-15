@@ -1,6 +1,8 @@
 import polars as pl
 from rich import print as rprint
 
+from mtx_qa.custom.robotera.structs import ClipInfo
+
 df = pl.read_csv("tmp/paths/0511_s.csv")
 
 labels = [
@@ -60,5 +62,9 @@ result = (
 result.write_csv("tmp/paths/0511_sample.csv")
 
 # 同时打印 path 和 subtask_label
+clip_list = []
 for row in result.iter_rows(named=True):
     rprint(f"Path: {row['path']}, Subtask Label: {row['subtask_label']}")
+    clip = ClipInfo.from_dict(row)
+    clip_list.append(clip)
+
