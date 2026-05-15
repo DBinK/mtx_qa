@@ -32,6 +32,10 @@ class ClipInfo(NamedTuple):
         )
 
     @classmethod
+    def get_keys(cls) -> list[str]:  # 生成一个空的ClipInfo对象，获取其键名
+        return list(cls("", "", 0.0)._asdict().keys()) 
+    
+    @classmethod
     def from_dict(cls, d: dict) -> "ClipInfo":
         """
         从字典中创建ClipInfo对象
@@ -39,15 +43,7 @@ class ClipInfo(NamedTuple):
         return cls(**d)
 
     def to_dict(self) -> dict:
-        return {
-            "path": self.path,
-            "file_name": self.file_name,
-            "duration_sec": self.duration_sec,
-            "scenario": self.scenario,
-            "environment": self.environment,
-            "task_label": self.task_label,
-            "subtask_label": self.subtask_label
-        }
+        return self._asdict()
     
     def to_prompt(self) -> str:
         clip_dict = self.to_dict()
