@@ -1,4 +1,5 @@
 
+from mtx_qa.custom.robotera.structs import ClipInfo
 import json_repair
 from rich import print as rprint
 
@@ -7,35 +8,26 @@ from mtx_qa.vlm.chatbot import ChatBot
 from mtx_qa.vlm.config import get_config, ModelID
 from mtx_qa.custom.robotera.prompt_action import build_video_action_messages
 
-def label_video_action(vid_path: str, act_per_sec: float = 1.0, frames_per_act: int = 3, translate=False):
+
+def label_video_action(vid_path: str, clip_info: ClipInfo, model_id: ModelID, max_width=640, sec_per_action: float = 1.0, frames_per_action: int = 3, ext_prompt: str = "", translate=False):
     """
     对视频进行动作标注
     
     Args:
         vid_path: 视频文件路径
+        model_id: 模型ID
         act_per_sec: 每秒描述的动作数量（采样间隔的倒数）
         frames_per_act: 每个动作间隔采样的帧数
     
     Returns:
         dict: VLM返回的动作描述结果，如果失败则返回None
     """
-    # model_id = ModelID.ALIYUN
-    # model_id = ModelID.GO
-    # model_id = ModelID.VLLM
-    model_id = ModelID.V5090
+    
     # bot = ChatBot(get_config(model_id), False)
     bot = ChatBot(get_config(model_id), True)
     
-    
-    # 获取视频信息
-    ret_clip_info = find_clip_info_from_clip_path(vid_path)
-    if ret_clip_info.is_err():
-        rprint(f"❌ 从路径 {vid_path} 提取 ClipInfo 失败: {ret_clip_info.unwrap_err()}")
-        return None
-    clip_info = ret_clip_info.unwrap()
-    
     # 构建消息并发送请求到 VLM
-    messages = build_video_action_messages(vid_path, act_per_sec, frames_per_act, clip_info=clip_info)
+    messages = build_video_action_messages(vid_path, sec_per_action, frames_per_action, max_width, ext_prompt)
     res = bot.chat_with_messages(messages, True).try_and_then(json_repair.loads)
 
     # 解析 VLM 响应
@@ -43,6 +35,7 @@ def label_video_action(vid_path: str, act_per_sec: float = 1.0, frames_per_act: 
         parsed_data = res.unwrap()
         resp_dict = {
             "video_path": vid_path,
+            "clip_info": clip_info.to_dict_without_path(),
             "actions": [],
         }
         
@@ -103,12 +96,17 @@ if __name__ == "__main__":
     ]
 
     # copy_files(video_list, "tmp/vids")
+    
+    # model_id = ModelID.ALIYUN
+    # model_id = ModelID.GO
+    # model_id = ModelID.VLLM
+    model_id = ModelID.V5090
 
     rets_json = "tmp/ret.json"
     ret_list = []
     for vid_path in video_list:
-        # label_video_action(vid_path, 2.0, 3, True)
-        ret_dict = label_video_action(vid_path, 2.0, 3, False)
+        clip_info = ClipInfo.from_path(vid_path)
+        ret_dict = label_video_action(vid_path, clip_info, model_id, 3, False)
         if ret_dict is not None:
             ret_list.append(ret_dict)
 

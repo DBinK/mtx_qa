@@ -62,7 +62,7 @@ def build_chunk_messages(b64_chunks: list[list]) -> list:
         for i, b64_chunk in enumerate(b64_chunks)
     ]
 
-def build_messages(b64_chunks: list[list], clip_info: ClipInfo | None = None) -> list:
+def build_messages(b64_chunks: list[list], ext_prompt: str = "") -> list:
     """
     构建视频帧分析消息
     """
@@ -75,7 +75,7 @@ def build_messages(b64_chunks: list[list], clip_info: ClipInfo | None = None) ->
             "content": [
                 {"type": "text", "text": prompt},
                 {"type": "text", "text": f"\n下面是一些例子: {example}"},
-                {"type": "text", "text": f"\n视频片段的元数据和预标注信息: {clip_info.to_prompt()}"} if clip_info else "",
+                {"type": "text", "text": ext_prompt},  # 额外的提示信息
             ],
         },
     ]
@@ -83,15 +83,17 @@ def build_messages(b64_chunks: list[list], clip_info: ClipInfo | None = None) ->
     messages.extend(build_chunk_messages(b64_chunks))
     return messages
 
-def build_video_action_messages(vid_path: str, sec_per_action = 1/2, frames_per_action = 3, max_width: int = 640, clip_info: ClipInfo | None = None) -> list:
+
+def build_video_action_messages(vid_path: str, sec_per_action = 1/2, frames_per_action = 3, max_width: int = 640, ext_prompt: str = "") -> list:
     """
     根据视频路径生成用于动作标注的 VLM messages。
 
     Args:
         vid_path (str): 视频文件路径。
-        act_per_sec (float): 每秒动作数，默认为 1/2。
-        frames_per_act (int): 每组帧数，默认为 3。
+        sec_per_action (float): 每秒动作数，默认为 1/2。
+        frames_per_action (int): 每组帧数，默认为 3。
         max_width (int): 抽帧时的最大宽度，默认 640。
+        ext_prompt (str): 额外的提示信息，默认为空字符串。
 
     Returns:
         list: 符合 VLM 输入格式的消息列表。
@@ -114,7 +116,7 @@ def build_video_action_messages(vid_path: str, sec_per_action = 1/2, frames_per_
     b64_chunks = [cv2_list_to_base64(chunk) for chunk in frames_chunks]
 
     # 构建 messages
-    return build_messages(b64_chunks, clip_info)
+    return build_messages(b64_chunks, ext_prompt)
 
 
 if __name__ == "__main__":
@@ -131,10 +133,10 @@ if __name__ == "__main__":
 
     vid_path = "/home/ubuntu/Synadata_dev/jeff/Synadata/dyn-hamr/ego_hand_videos/202604/0417-0426/part_001/work-122/clips/家庭服务类/27130/62096_3714_12295.mp4"
 
-    act_per_sec = 1 / 1  # 每隔 x 秒描述一个动作 (采样间隔)
-    frames_per_act = 3          # 每个动作间隔再均匀采样 y 帧 (帧组)
+    sec_per_action = 1 / 1  # 每隔 x 秒描述一个动作 (采样间隔)
+    frames_per_action = 3          # 每个动作间隔再均匀采样 y 帧 (帧组)
     
-    messages = build_video_action_messages(vid_path, act_per_sec, frames_per_act)
+    messages = build_video_action_messages(vid_path, sec_per_action, frames_per_action)
 
     res = bot.chat_with_messages(messages, True)
 

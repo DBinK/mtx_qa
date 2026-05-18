@@ -1,54 +1,125 @@
+from mtx_qa.custom.robotera.prepare_tasks import find_clip_info_from_clip_path
+from mtx_qa.vlm.config import ModelID
 import json
 
 import polars as pl
 from rich import print as rprint
 
 from mtx_qa.custom.robotera.label_action import label_video_action
-from mtx_qa.custom.robotera.structs import ClipInfo
+from mtx_qa.custom.robotera.label_desc import label_video_desc
 from mtx_qa.utils.parallel import parallel_map
 
-# 单视频测试
-# vid_path = ""/home/ubuntu/Synadata_dev/jeff/Synadata/dyn-hamr/ego_hand_videos/202604/0417-0426/part_001/work-122/clips/家庭服务类/27130/62096_3714_12295.mp4", "
 
-# act_per_sec = 1 / 1  # 每隔 x 秒描述一个动作 (采样间隔)
-# frames_per_act = 3          # 每个动作间隔再均匀采样 y 帧 (帧组)
+def label_action_only(
+    vid_path: str, model_id: ModelID, max_width=640, translate=False
+):
+        
+    # 获取视频信息
+    ret_clip_info = find_clip_info_from_clip_path(vid_path)
+    if ret_clip_info.is_err():
+        rprint(f"❌ 从路径 {vid_path} 提取 ClipInfo 失败: {ret_clip_info.unwrap_err()}")
+        return None
+    clip_info = ret_clip_info.unwrap()
+    
+    # 初始化结果字典
+    ret_dict = {"video_path": vid_path}
 
-# result = label_video_action(vid_path, 1.0, 3, True)
+    # 动作标注
+    action_dict = label_video_action(
+        vid_path=vid_path,
+        clip_info=clip_info,
+        model_id=model_id,
+        max_width=max_width,
+        sec_per_action=1,        # 每隔 x 秒描述一个动作 (采样间隔)
+        frames_per_action=3,     # 每个动作间隔再均匀采样 y 帧 (帧组)
+        ext_prompt="",
+        translate=translate,
+    )
+    if action_dict is None:
+        return None
+    
+    # 合并结果
+    ret_dict.update(action_dict)
+    
+    # rprint(ret_dict)
 
-# 多视频测试
+def label_desc_and_action(
+    vid_path: str, model_id: ModelID, max_width=640, translate=False
+):
+    # 获取视频信息
+    ret_clip_info = find_clip_info_from_clip_path(vid_path)
+    if ret_clip_info.is_err():
+        rprint(f"❌ 从路径 {vid_path} 提取 ClipInfo 失败: {ret_clip_info.unwrap_err()}")
+        return None
+    clip_info = ret_clip_info.unwrap()
+    
+    # 初始化结果字典
+    ret_dict = {"video_path": vid_path}
+    
+    # 动作描述
+    desc_dict = label_video_desc(
+        vid_path=vid_path,
+        model_id=model_id,
+        max_width=max_width,
+        num_frames=5,        # 每个视频帧数
+        translate=translate,
+    )
+    if desc_dict is None:
+        return None
+    
+    ext_prompt = f"下面是一些预标注信息: {clip_info.to_dict_without_path()} \n {desc_dict}"
+    rprint(ext_prompt)
+    breakpoint()
 
-# 参数配置
-act_per_sec = 1 / 1  # 每隔 x 秒描述一个动作 (采样间隔)
-frames_per_act = 1          # 每个动作间隔再均匀采样 y 帧 (帧组)
+    # 动作标注
+    action_dict = label_video_action(
+        vid_path=vid_path,
+        clip_info=clip_info,
+        model_id=model_id,
+        max_width=max_width,
+        sec_per_action=1,        # 每隔 x 秒描述一个动作 (采样间隔)
+        frames_per_action=3,     # 每个动作间隔再均匀采样 y 帧 (帧组)
+        ext_prompt=ext_prompt,
+        translate=translate,
+    )
+    if action_dict is None:
+        return None
+    
+    # 合并结果
+    ret_dict.update(desc_dict)
+    ret_dict.update(action_dict)
+    
+    # rprint(ret_dict)
+    
+    return ret_dict
+
 
 # 目录 
 # src_csv = "tmp/paths/0511_sample.csv"
 src_csv = "tmp/select/n7.csv"
 rets_json = "tmp/n7.json" 
 
-df = pl.read_csv(src_csv)
+# 运行参数
+# model_id = ModelID.ALIYUN
+# model_id = ModelID.GO
+# model_id = ModelID.VLLM
+model_id = ModelID.V5090
+max_width = 640
+translate = True
 
 # 读取视频列表
-clip_list = [ClipInfo.from_dict(row) for row in df.iter_rows(named=True)]
+df = pl.read_csv(src_csv)
 video_list = df["path"].to_list()
 
-# copy_files(video_list, "tmp/vids")
+# 参数配置
+args = [(vid_path, model_id, max_width, translate) for vid_path in video_list]
 
-# ret_list = []
-# for vid_path in video_list:
-#     ret_dict = label_video_action(vid_path, act_per_sec, frames_per_act, False)
-#     if ret_dict is not None:
-#         ret_list.append(ret_dict)
-
-args = [(vid_path, act_per_sec, frames_per_act, False) for vid_path in video_list]
-
-ret_list = parallel_map(func=label_video_action, iterable=args, num_workers=96)
-
+ret_list = parallel_map(func=label_desc_and_action, iterable=args, num_workers=96)
 ret_list.sort(key=lambda x: x['video_path'])  # 按视频路径排序
 
 ## 保存结果
 with open(rets_json, "w") as f:
-    json.dump(ret_list, f, indent=4)
+    json.dump(ret_list, f, indent=4, ensure_ascii=False)
     rprint(f"保存结果到: {rets_json}")
 
 rprint(ret_list)

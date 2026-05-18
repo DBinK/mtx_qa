@@ -10,12 +10,13 @@ from mtx_qa.media.sample import extract_frames
 from mtx_qa.vlm.chatbot import ChatBot
 from mtx_qa.vlm.config import get_config, ModelID
 
-def label_video_desc(vid_path: str, max_width=480, num_frames=3, translate=False):
+def label_video_desc(vid_path: str, model_id: ModelID, max_width=640, num_frames=5, translate=False):
     """
     对视频进行动作标注
     
     Args:
         vid_path: 视频文件路径
+        model_id: 模型ID
         max_width: 视频最大宽度
         num_frames: 每个视频帧数
         translate: 是否翻译为中文
@@ -23,11 +24,6 @@ def label_video_desc(vid_path: str, max_width=480, num_frames=3, translate=False
     Returns:
         dict: VLM返回的动作描述结果，如果失败则返回None
     """
-    # model_id = ModelID.ALIYUN
-    # model_id = ModelID.GO
-    # model_id = ModelID.VLLM
-    model_id = ModelID.V5090
-    
     # bot = ChatBot(get_config(model_id), False)
     bot = ChatBot(get_config(model_id), True)
     
@@ -54,12 +50,14 @@ def label_video_desc(vid_path: str, max_width=480, num_frames=3, translate=False
     # 解析 VLM 响应
     if res.is_ok():
         parsed_data = res.unwrap()
+        resp_dict = {"video_path": vid_path}
         
         # 确保parsed_data是字典类型
         if isinstance(parsed_data, dict):
             resp = ClipDesc.from_dict(parsed_data)
             resp_dict = resp.to_dict()
         else:
+            rprint(f"❌ 解析 VLM 响应失败: {parsed_data}")
             return None
             
         if translate:
@@ -118,13 +116,18 @@ if __name__ == "__main__":
 
     # from mtx_qa.utils.files import copy_files
     # copy_files(video_list, "tmp/vids")
+    
+    # model_id = ModelID.ALIYUN
+    # model_id = ModelID.GO
+    # model_id = ModelID.VLLM
+    model_id = ModelID.V5090
 
     rets_json = "tmp/ret.json"
     ret_list = []
     for vid_path in video_list:
         # label_video_action(vid_path, 2.0, 3, True)
         # ret_dict = label_video_desc(vid_path, 640, 3, False)
-        ret_dict = label_video_desc(vid_path, 640, 5, True)
+        ret_dict = label_video_desc(vid_path, model_id, 640, 5, True)
         if ret_dict is not None:
             ret_list.append(ret_dict)
 

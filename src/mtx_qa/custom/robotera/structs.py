@@ -46,6 +46,12 @@ class ClipInfo(NamedTuple):
 
     def to_dict(self) -> dict:
         return self._asdict()
+
+    def to_dict_without_path(self) -> dict:
+        clip_dict = self.to_dict()
+        clip_dict.pop("path")
+        clip_dict.pop("file_name")
+        return clip_dict
     
     def to_prompt(self) -> str:
         clip_dict = self.to_dict()
@@ -64,6 +70,9 @@ class ClipInfo(NamedTuple):
     @classmethod
     def from_json(cls, json_str: str) -> "ClipInfo":
         return cls.from_dict(json.loads(json_str))
+    
+    def to_json(self) -> str:
+        return json.dumps(self.to_dict(), ensure_ascii=False)
 
     @classmethod
     def from_path(cls, path: str | Path) -> "ClipInfo":
