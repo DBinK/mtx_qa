@@ -31,7 +31,7 @@ def label_action_only(
         model_id=model_id,
         max_width=max_width,
         sec_per_action=1,        # 每隔 x 秒描述一个动作 (采样间隔)
-        frames_per_action=3,     # 每个动作间隔再均匀采样 y 帧 (帧组)
+        frames_per_action=2,     # 每个动作间隔再均匀采样 y 帧 (帧组)
         ext_prompt="",
         translate=translate,
     )
@@ -40,8 +40,10 @@ def label_action_only(
     
     # 合并结果
     ret_dict.update(action_dict)
-    
     # rprint(ret_dict)
+    
+    return ret_dict
+
 
 def label_desc_and_action(
     vid_path: str, model_id: ModelID, max_width=640, translate=False
@@ -67,9 +69,10 @@ def label_desc_and_action(
     if desc_dict is None:
         return None
     
+    # 组装扩展提示, 包含视频信息和动作描述
     ext_prompt = f"下面是一些预标注信息: {clip_info.to_dict_without_path()} \n {desc_dict}"
-    rprint(ext_prompt)
-    breakpoint()
+    # rprint(ext_prompt)
+    # breakpoint()
 
     # 动作标注
     action_dict = label_video_action(
@@ -78,7 +81,7 @@ def label_desc_and_action(
         model_id=model_id,
         max_width=max_width,
         sec_per_action=1,        # 每隔 x 秒描述一个动作 (采样间隔)
-        frames_per_action=3,     # 每个动作间隔再均匀采样 y 帧 (帧组)
+        frames_per_action=2,     # 每个动作间隔再均匀采样 y 帧 (帧组)
         ext_prompt=ext_prompt,
         translate=translate,
     )
@@ -114,7 +117,8 @@ video_list = df["path"].to_list()
 # 参数配置
 args = [(vid_path, model_id, max_width, translate) for vid_path in video_list]
 
-ret_list = parallel_map(func=label_desc_and_action, iterable=args, num_workers=96)
+# ret_list = parallel_map(func=label_desc_and_action, iterable=args, num_workers=96)
+ret_list = parallel_map(func=label_action_only, iterable=args, num_workers=96)
 ret_list.sort(key=lambda x: x['video_path'])  # 按视频路径排序
 
 ## 保存结果

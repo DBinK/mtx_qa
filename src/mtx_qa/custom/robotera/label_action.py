@@ -34,9 +34,9 @@ def label_video_action(vid_path: str, clip_info: ClipInfo, model_id: ModelID, ma
     if res.is_ok():
         parsed_data = res.unwrap()
         resp_dict = {
-            "video_path": vid_path,
-            "clip_info": clip_info.to_dict_without_path(),
-            "actions": [],
+            "video_path": vid_path,   
+            "clip_info": clip_info.to_dict_without_path() if ext_prompt != "" else {},
+            "actions": [],          # 避免混淆, 没有传 ext_prompt 时, 不把 clip_info 喂给 VLM
         }
         
         # 确保parsed_data是字典类型后再更新resp_dict
