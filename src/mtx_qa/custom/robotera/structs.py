@@ -1,7 +1,9 @@
+from dataclasses import asdict
 from dataclasses import dataclass
 import json
 from pathlib import Path
 from typing import NamedTuple
+
 
 
 class ClipInfo(NamedTuple):
@@ -63,16 +65,27 @@ class ClipInfo(NamedTuple):
     def from_json(cls, json_str: str) -> "ClipInfo":
         return cls.from_dict(json.loads(json_str))
 
+    @classmethod
+    def from_path(cls, path: str | Path) -> "ClipInfo":
+        # 延迟导入以避免循环导入
+        from mtx_qa.custom.robotera.prepare_tasks import find_clip_info_from_clip_path
+        return find_clip_info_from_clip_path(path).unwrap_or(cls("", "", 0.0))
+        # return find_clip_info_from_clip_path(path).expect(f"未找到路径为{path}的ClipInfo")
+
 
 @dataclass
-class ClipLabel():
+class ClipDesc():
     task: str = ""
     desc: str = ""
 
     @classmethod
-    def from_dict(cls, d: dict) -> "ClipLabel":
+    def from_dict(cls, d: dict) -> "ClipDesc":
         return cls(**d)
     
     @classmethod
-    def from_json(cls, json_str: str) -> "ClipLabel":
+    def from_json(cls, json_str: str) -> "ClipDesc":
         return cls.from_dict(json.loads(json_str))
+    
+    def to_dict(self) -> dict:
+        return asdict(self)
+    

@@ -2,6 +2,7 @@
 import json_repair
 from rich import print as rprint
 
+from mtx_qa.custom.robotera.prepare_tasks import find_clip_info_from_clip_path
 from mtx_qa.vlm.chatbot import ChatBot
 from mtx_qa.vlm.config import get_config, ModelID
 from mtx_qa.custom.robotera.prompt_action import build_video_action_messages
@@ -25,10 +26,19 @@ def label_video_action(vid_path: str, act_per_sec: float = 1.0, frames_per_act: 
     # bot = ChatBot(get_config(model_id), False)
     bot = ChatBot(get_config(model_id), True)
     
-    messages = build_video_action_messages(vid_path, act_per_sec, frames_per_act)
+    
+    # 获取视频信息
+    ret_clip_info = find_clip_info_from_clip_path(vid_path)
+    if ret_clip_info.is_err():
+        rprint(f"❌ 从路径 {vid_path} 提取 ClipInfo 失败: {ret_clip_info.unwrap_err()}")
+        return None
+    clip_info = ret_clip_info.unwrap()
+    
+    # 构建消息并发送请求到 VLM
+    messages = build_video_action_messages(vid_path, act_per_sec, frames_per_act, clip_info=clip_info)
     res = bot.chat_with_messages(messages, True).try_and_then(json_repair.loads)
 
-    # 使用 Result 接口的最佳实践
+    # 解析 VLM 响应
     if res.is_ok():
         parsed_data = res.unwrap()
         resp_dict = {
@@ -44,10 +54,10 @@ def label_video_action(vid_path: str, act_per_sec: float = 1.0, frames_per_act: 
             
         if translate:
             _ = bot.chat(f"翻译成中文 \n {resp_dict}")
-        rprint(f"动作标注完成: {vid_path} ")
+        rprint(f"动作标注完成: /{vid_path.split('/')[-1]}, 动作数量为: {len(resp_dict['actions'])}")
         return resp_dict
     else:
-        rprint(f"请求发生错误: {vid_path} {res.unwrap_err()}")
+        rprint(f"请求发生错误: /{vid_path.split('/')[-1]} {res.unwrap_err()}")
         return None
     
 

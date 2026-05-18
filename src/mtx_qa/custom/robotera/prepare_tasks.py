@@ -28,8 +28,9 @@ def from_csv_read_clip_paths(csv_path: Path) -> Result[list[Path], str]:
     return ok(clip_list)
 
 
-def from_clip_path_find_meta_path(clip_path: Path) -> Result[Path, str]:
+def from_clip_path_find_meta_path(clip_path: Path | str) -> Result[Path, str]:
     """根据视频片段路径找到对应的 meta.json 文件路径"""
+    clip_path = Path(clip_path)
     current_dir = clip_path.parent
     while True:
         meta_path = current_dir / "meta.json"
@@ -59,8 +60,6 @@ def from_meta_list_read_clip_info_list(meta_path_list: list[Path]) -> Result[lis
     def _process_single_meta(meta_path: Path) -> tuple[Path, list[ClipInfo]]:
         """单文件处理逻辑抽取，方便并行调用"""
         try:
-            # with meta_path.open("r", encoding="utf-8") as f:
-            #     data: dict = json.load(f)
             data: dict = orjson.loads(meta_path.read_bytes())
             
             current_root = meta_path.parent.absolute()
@@ -142,6 +141,7 @@ def find_clip_info_from_clip_path(clip_path: str | Path) -> Result[ClipInfo, Exc
     clip_path = Path(clip_path)
     meta_path = clip_path.parent / "meta.json"
     if not meta_path.exists():
+        rprint(f"{meta_path} 不存在")
         return err(FileNotFoundError(f"{meta_path} 不存在"))
     
     try:
@@ -150,18 +150,24 @@ def find_clip_info_from_clip_path(clip_path: str | Path) -> Result[ClipInfo, Exc
         clips: list[dict] = data.get("clips", [])
         
         for clip in clips:
-            if clip_path.name != clip.get("file_name"):
-                continue
-            current_root = meta_path.parent.absolute()
-            clip_info = ClipInfo.from_dict_with_root(clip, current_root)
+            is_match = clip_path.name in clip.get("local_path", "")
+            # rprint(f"目标: /{clip_path.name}, 当前: {clip.get('local_path', '')}, 匹配: {is_match}")
+            # breakpoint()
             
-            return ok(clip_info)
+            if is_match:
+                current_root = meta_path.parent.absolute()
+                clip_info = ClipInfo.from_dict_with_root(clip, current_root)
+                
+                return ok(clip_info)
             
+        # 循环结束后没有找到匹配项
+        error_msg = f"未在 {meta_path} 中找到匹配 {clip_path.name} 的 clip 条目"
+        rprint(error_msg)
+        return err(ValueError(error_msg))
+    
     except Exception as e:
         rprint(f"❌ 处理文件 {meta_path} 失败: {e}")
         return err(e)
-    
-    return err(ValueError(f"未在 {meta_path} 中找到匹配 {clip_path.name} 的 clip 条目"))
 
 
 # === 主程序入口 ===

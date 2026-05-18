@@ -6,7 +6,7 @@ from rich import print as rprint
 import orjson
 
 from mtx_qa.custom.robotera.prompt_desc import build_messages
-from mtx_qa.custom.robotera.structs import ClipInfo, ClipLabel
+from mtx_qa.custom.robotera.structs import ClipInfo, ClipDesc
 
 from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
@@ -88,7 +88,7 @@ class VLMLabel(StageWorker):
             )
             return err(res_json.unwrap_err())
 
-        label_en = ClipLabel.from_json(res_str.unwrap())
+        label_en = ClipDesc.from_json(res_str.unwrap())
 
         # --- 旁支：中文翻译 (链式 + 默认值) ---
         label_zh_desc = (

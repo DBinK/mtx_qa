@@ -2,7 +2,7 @@ from pathlib import Path
 
 from codetiming import Timer
 from mtx_qa.custom.robotera.prompt_desc import build_messages
-from mtx_qa.custom.robotera.structs import ClipInfo, ClipLabel
+from mtx_qa.custom.robotera.structs import ClipInfo, ClipDesc
 from mtx_qa.media.metadata import get_video_duration
 from mtx_qa.media.sample import extract_frames
 from mtx_qa.vlm.b64 import cv2_list_to_base64
@@ -48,7 +48,7 @@ def process_single_video(
         # 链式调用：聊天 -> 尝试解析 JSON -> 转换为 ClipLabel 对象
         res_en = (
             chatbot.chat_with_messages(msgs, json_mode=True)
-            .try_and_then(ClipLabel.from_json)
+            .try_and_then(ClipDesc.from_json)
         )
 
     if res_en.is_err():

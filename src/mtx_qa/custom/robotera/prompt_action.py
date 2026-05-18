@@ -26,7 +26,7 @@ example = """
         4: "close the air fryer",
     }
 }
-每个分块一个描述, 从 0 自增顺序, 描述为 json 格式
+每个分块对应一个描述, 多少分块就多少个描述, 从 0 自增顺序, 描述为 json 格式
 """
 
 def chunked(data: list, size: int) -> list[list]:
@@ -55,14 +55,14 @@ def build_chunk_messages(b64_chunks: list[list]) -> list:
         {
             "role": "user",
             "content": [
-                {"type": "text", "text": f"第 {i} 块视频帧: "},
+                {"type": "text", "text": f"第 {i} 个分块视频帧: "},
                 * build_imgs_content(b64_chunk),  # 构建图片内容
             ],
         }
         for i, b64_chunk in enumerate(b64_chunks)
     ]
 
-def build_messages(b64_chunks: list[list], clip_info: ClipInfo) -> list:
+def build_messages(b64_chunks: list[list], clip_info: ClipInfo | None = None) -> list:
     """
     构建视频帧分析消息
     """
@@ -74,8 +74,8 @@ def build_messages(b64_chunks: list[list], clip_info: ClipInfo) -> list:
             "role": "user",
             "content": [
                 {"type": "text", "text": prompt},
-                {"type": "text", "text": f"下面是一些例子: {example}"},
-                {"type": "text", "text": f"视频片段的元数据和预标注信息: {clip_info.to_prompt()}"},
+                {"type": "text", "text": f"\n下面是一些例子: {example}"},
+                {"type": "text", "text": f"\n视频片段的元数据和预标注信息: {clip_info.to_prompt()}"} if clip_info else "",
             ],
         },
     ]
@@ -83,7 +83,7 @@ def build_messages(b64_chunks: list[list], clip_info: ClipInfo) -> list:
     messages.extend(build_chunk_messages(b64_chunks))
     return messages
 
-def build_video_action_messages(vid_path: str, sec_per_action = 1/2, frames_per_action = 3, max_width: int = 640) -> list:
+def build_video_action_messages(vid_path: str, sec_per_action = 1/2, frames_per_action = 3, max_width: int = 640, clip_info: ClipInfo | None = None) -> list:
     """
     根据视频路径生成用于动作标注的 VLM messages。
 
@@ -96,11 +96,6 @@ def build_video_action_messages(vid_path: str, sec_per_action = 1/2, frames_per_
     Returns:
         list: 符合 VLM 输入格式的消息列表。
     """
-    # 获取视频信息
-    ret_clip_info = find_clip_info_from_clip_path(vid_path)
-    if ret_clip_info.is_err():
-        raise ret_clip_info.unwrap_err()
-    clip_info = ret_clip_info.unwrap()
 
     # 抽帧
     interval_sec = sec_per_action / frames_per_action  # 抽帧间隔
@@ -113,7 +108,7 @@ def build_video_action_messages(vid_path: str, sec_per_action = 1/2, frames_per_
     # 分块：每 frames_per_act 帧为一组
     idx_chunks = chunked(list(range(total_frames)), frames_per_action)
     frames_chunks = [[frames[i] for i in idx_chunk] for idx_chunk in idx_chunks]
-    rprint(f"最大宽度为: {max_width} 动作数量为: {len(idx_chunks)}, 抽取的帧数量为: {total_frames}")
+    rprint(f"/{vid_path.split('/')[-1]} 最大最大宽度为: {max_width} 动作数量为: {len(idx_chunks)}, 抽取的帧数量为: {total_frames}")
 
     # 转为 base64
     b64_chunks = [cv2_list_to_base64(chunk) for chunk in frames_chunks]

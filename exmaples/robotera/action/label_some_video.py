@@ -22,8 +22,9 @@ act_per_sec = 1 / 1  # 每隔 x 秒描述一个动作 (采样间隔)
 frames_per_act = 1          # 每个动作间隔再均匀采样 y 帧 (帧组)
 
 # 目录 
-src_csv = "tmp/paths/0511_sample.csv"
-rets_json = "tmp/ret.json" 
+# src_csv = "tmp/paths/0511_sample.csv"
+src_csv = "tmp/select/n7.csv"
+rets_json = "tmp/n7.json" 
 
 df = pl.read_csv(src_csv)
 
@@ -43,10 +44,12 @@ args = [(vid_path, act_per_sec, frames_per_act, False) for vid_path in video_lis
 
 ret_list = parallel_map(func=label_video_action, iterable=args, num_workers=96)
 
+ret_list.sort(key=lambda x: x['video_path'])  # 按视频路径排序
+
 ## 保存结果
 with open(rets_json, "w") as f:
     json.dump(ret_list, f, indent=4)
     rprint(f"保存结果到: {rets_json}")
 
-# rprint(ret_list)
+rprint(ret_list)
 
