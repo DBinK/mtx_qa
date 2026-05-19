@@ -1,5 +1,3 @@
-from mtx_qa.custom.robotera.prepare_tasks import find_clip_info_from_clip_path
-from mtx_qa.vlm.config import ModelID
 import json
 
 import polars as pl
@@ -7,7 +5,9 @@ from rich import print as rprint
 
 from mtx_qa.custom.robotera.label_action import label_video_action
 from mtx_qa.custom.robotera.label_desc import label_video_desc
+from mtx_qa.custom.robotera.prepare_tasks import find_clip_info_from_clip_path
 from mtx_qa.utils.parallel import parallel_map
+from mtx_qa.vlm.config import ModelID 
 
 
 def label_action_only(
