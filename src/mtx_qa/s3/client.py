@@ -256,10 +256,10 @@ class MinioClient:
 
 if __name__ == "__main__":
     
-    vids_dir = "test/vids/"
+    s3_dir = "test/vids/"
     
     client = MinioClient()
-    files = client.list_files(vids_dir)
+    files = client.list_files(s3_dir)
     rprint(files)
     
     url = []
