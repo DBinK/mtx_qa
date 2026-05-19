@@ -2,16 +2,15 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-def generate_html_virtual_scroll_fix(file_mapping: dict[str, str | Path], output_html_path: str | Path) -> None:
+def generate_html_dom_pool(file_mapping: dict[str, str | Path], output_html_path: str | Path) -> None:
     """
     读取多组不同结构的 JSON 列表，通过 name 字段对齐。
-    引入全屏状态拦截机制，彻底修复虚拟滚动导致视频无法全屏的原生 Bug。
+    引入【DOM 节点复用池】技术，固定可视区 HTML 元素，滚动时仅更新数据不销毁视频组件，根治转圈问题。
     """
     output_path = Path(output_html_path)
     aligned_data = defaultdict(dict)
     all_names = set()
     
-    # 1. 解析并聚合数据
     for key, file_path in file_mapping.items():
         p = Path(file_path)
         if not p.exists():
@@ -34,7 +33,6 @@ def generate_html_virtual_scroll_fix(file_mapping: dict[str, str | Path], output
     file_keys = list(file_mapping.keys())
     first_key = file_keys[0]
     
-    # 2. 构造前端纯静态数据集
     frontend_rows = []
     for name in sorted_names:
         relative_video_path = f"videos/{name}"
@@ -53,14 +51,13 @@ def generate_html_virtual_scroll_fix(file_mapping: dict[str, str | Path], output
                 
         frontend_rows.append(row_data)
 
-    # 3. 动态渲染表头
     th_elements = "".join([f'                <th class="col-compare">组别: {key}</th>\n' for key in file_keys])
 
     html_header_part = f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <title>JSON 组别多维度对比 (全屏修复高性能版)</title>
+    <title>JSON 组别多维度对比 (节点复用零转圈版)</title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
     <style>
         body {{
@@ -128,10 +125,16 @@ def generate_html_virtual_scroll_fix(file_mapping: dict[str, str | Path], output
         }}
         th.col-preview {{ z-index: 10; background-color: #e9ecef; }}
         
+        /* 固定复用行容器的高度与绝对定位 */
         .v-row {{
+            position: absolute;
+            left: 0;
+            width: 100%;
             height: 460px;
             box-sizing: border-box;
+            display: flex;
         }}
+        .v-row td {{ height: 100%; flex-shrink: 0; }}
         
         .video-preview-box {{ display: flex; flex-direction: column; gap: 8px; }}
         .video-title {{ font-size: 13px; font-weight: bold; color: #0d6efd; word-break: break-all; }}
@@ -148,7 +151,7 @@ def generate_html_virtual_scroll_fix(file_mapping: dict[str, str | Path], output
             white-space: pre-wrap !important;
             word-break: break-all !important;
         }}
-        .empty-block {{ color: #adb5bd; font-style: italic; text-align: center; padding: 40px 0; }}
+        .empty-block {{ color: #adb5bd; font-style: italic; text-align: center; padding: 40px 0; width: 100%; }}
         .badge {{
             display: inline-block;
             padding: 4px 8px;
@@ -167,8 +170,8 @@ def generate_html_virtual_scroll_fix(file_mapping: dict[str, str | Path], output
 <body>
 
 <div class="header">
-    <h1>JSON 组别全量对比 (全屏修复版)</h1>
-    <p>底层机制优化：新增全屏状态保护锁，完美支持原生视频全屏放大查看，且保留滚动秒开特性。</p>
+    <h1>JSON 组别全量对比 (DOM 复用流畅版)</h1>
+    <p>内核升级：采用 Pool 复用机制，滚动时仅对局部数据进行清洗替换，全面消除本地视频重绘加载的圈圈。</p>
 </div>
 
 <div class="viewport-container" id="viewport">
@@ -176,11 +179,12 @@ def generate_html_virtual_scroll_fix(file_mapping: dict[str, str | Path], output
     
     <table class="v-table">
         <thead>
-            <tr style="height: 50px;">
+            <tr style="height: 50px; display: flex;">
                 <th class="col-preview">视频预览 & 名称</th>
 {th_elements}            </tr>
         </thead>
-        <tbody id="v-tbody">
+        <tbody id="v-tbody" style="position: relative;">
+            <!-- 这里会由 JS 在初始化时填入固定数量的骨架行，后续滚动绝不销毁 -->
         </tbody>
     </table>
 </div>
@@ -189,7 +193,6 @@ def generate_html_virtual_scroll_fix(file_mapping: dict[str, str | Path], output
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
 """
 
-    # 4. 核心 JS 引擎更新（添加全屏拦截锁）
     js_engine_part = """
     <script>
         const DATA = __DATA_PLACEHOLDER__;
@@ -197,70 +200,123 @@ def generate_html_virtual_scroll_fix(file_mapping: dict[str, str | Path], output
         
         const ROW_HEIGHT = 460;   
         const HEADER_HEIGHT = 50; 
+        const POOL_SIZE = 8; // 复用池大小（根据显示器视口高度，通常 6-8 个容器足以覆盖）
         
         const viewport = document.getElementById('viewport');
         const phantom = document.getElementById('phantom');
         const tbody = document.getElementById('v-tbody');
-        const table = document.querySelector('.v-table');
         
-        const totalHeight = HEADER_HEIGHT + (DATA.length * ROW_HEIGHT);
-        phantom.style.height = totalHeight + 'px';
+        const totalHeight = DATA.length * ROW_HEIGHT;
+        phantom.style.height = (totalHeight + HEADER_HEIGHT) + 'px';
         
+        // 1. 初始化阶段：一次性创建固定数量的 DOM 槽位，塞入复用池，后续滚动时只改内容、绝不销毁节点
+        const domPool = [];
+        for (let i = 0; i < POOL_SIZE; i++) {
+            const tr = document.createElement('tr');
+            tr.className = 'v-row';
+            tr.style.display = 'none'; // 默认隐藏
+            
+            // 构建内部的基础骨架
+            let innerHTML = `
+                <td class="col-preview">
+                    <div class="video-preview-box">
+                        <div class="video-title"></div>
+                        <video controls muted preload="auto"></video>
+                    </div>
+                </td>
+            `;
+            
+            FILE_KEYS.forEach(key => {
+                innerHTML += `
+                    <td class="col-compare" data-key="${key}">
+                        <div class="cell-content"></div>
+                    </td>
+                `;
+            });
+            
+            tr.innerHTML = innerHTML;
+            tbody.appendChild(tr);
+            
+            // 缓存节点引用，避免高频 querySelector 损耗性能
+            domPool.push({
+                rowNode: tr,
+                titleNode: tr.querySelector('.video-title'),
+                videoNode: tr.querySelector('video'),
+                columns: FILE_KEYS.reduce((acc, key) => {
+                    acc[key] = tr.querySelector(`[data-key="${key}"] .cell-content`);
+                    return acc;
+                }, {})
+            });
+        }
+        
+        // 2. 核心调度渲染引擎：只做局部赋值，不做重绘
         function updateRollView() {
-            // 【核心修复】拦截全屏状态
-            // 如果检测到当前浏览器有任何元素正在全屏（比如正在全屏播放视频），直接退出重绘函数，保护 DOM
-            if (document.fullscreenElement || 
-                document.webkitFullscreenElement || 
-                document.mozFullScreenElement || 
-                document.msFullscreenElement) {
-                return; 
-            }
+            if (document.fullscreenElement || document.webkitFullscreenElement) return;
 
             const scrollTop = viewport.scrollTop;
             const viewportHeight = viewport.clientHeight;
             
-            let startIndex = Math.floor((scrollTop - HEADER_HEIGHT) / ROW_HEIGHT) - 1;
-            let endIndex = Math.ceil((scrollTop - HEADER_HEIGHT + viewportHeight) / ROW_HEIGHT) + 1;
+            let startIndex = Math.floor(scrollTop / ROW_HEIGHT) - 1;
+            let endIndex = Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + 1;
             
             if (startIndex < 0) startIndex = 0;
             if (endIndex > DATA.length) endIndex = DATA.length;
             
-            table.style.transform = `translateY(${scrollTop > HEADER_HEIGHT ? startIndex * ROW_HEIGHT : 0}px)`;
+            // 标记哪些 DOM 槽位正在被使用
+            let poolIndex = 0;
             
-            let htmlStr = '';
             for (let i = startIndex; i < endIndex; i++) {
+                if (poolIndex >= POOL_SIZE) break; // 防止超出复用池承载能力
+                
                 const item = DATA[i];
-                const videoTag = item.video_path ? `<video src="${item.video_path}" controls muted preload="metadata"></video>` : '';
+                const slot = domPool[poolIndex];
                 
-                htmlStr += `<tr class="v-row">`;
-                htmlStr += `<td class="col-preview">
-                    <div class="video-preview-box">
-                        <div class="video-title">${item.name}</div>
-                        ${videoTag}
-                    </div>
-                </td>`;
+                // 计算当前行的绝对定位 Top 值值
+                slot.rowNode.style.top = (i * ROW_HEIGHT) + 'px';
+                slot.rowNode.style.display = 'flex';
                 
-                FILE_KEYS.forEach(key => {
-                    htmlStr += `<td class="col-compare">`;
-                    if (item.columns[key] !== null) {
-                        htmlStr += `
-                            <div class="badge ${key}">${key}</div>
-                            <pre class="language-json"><code class="language-json">${item.columns[key]}</code></pre>
-                        `;
-                    } else {
-                        htmlStr += `<div class="empty-block">该文件未包含此条目</div>`;
+                // A. 动态替换视频和标题（如果 src 一致，浏览器会自动跳过，完全不转圈）
+                slot.titleNode.innerText = item.name;
+                if (item.video_path) {
+                    slot.videoNode.style.display = 'block';
+                    if (slot.videoNode.getAttribute('src') !== item.video_path) {
+                        slot.videoNode.src = item.video_path;
                     }
-                    htmlStr += `</td>`;
+                } else {
+                    slot.videoNode.style.display = 'none';
+                    slot.videoNode.src = '';
+                }
+                
+                // B. 动态替换数据对比列
+                FILE_KEYS.forEach(key => {
+                    const cellContainer = slot.columns[key];
+                    const rawJson = item.columns[key];
+                    
+                    if (rawJson !== null) {
+                        // 只有内容发生变更时才进行内部重洗
+                        if (cellContainer.getAttribute('data-raw') !== rawJson) {
+                            cellContainer.setAttribute('data-raw', rawJson);
+                            cellContainer.innerHTML = `
+                                <div class="badge ${key}">${key}</div>
+                                <pre class="language-json"><code class="language-json">${rawJson}</code></pre>
+                            `;
+                            // 局部精准触发高亮
+                            Prism.highlightElement(cellContainer.querySelector('code'));
+                        }
+                    } else {
+                        cellContainer.removeAttribute('data-raw');
+                        cellContainer.innerHTML = `<div class="empty-block">该文件未包含此条目</div>`;
+                    }
                 });
                 
-                htmlStr += `</tr>`;
+                poolIndex++;
             }
             
-            tbody.innerHTML = htmlStr;
-            
-            tbody.querySelectorAll('code.language-json').forEach(block => {
-                Prism.highlightElement(block);
-            });
+            // 将剩余未用到的 DOM 槽位隐藏隐藏，避免残影
+            for (let i = poolIndex; i < POOL_SIZE; i++) {
+                domPool[i].rowNode.style.display = 'none';
+                domPool[i].videoNode.src = ''; // 释放不再可见的视频流流
+            }
         }
         
         viewport.addEventListener('scroll', updateRollView);
@@ -277,7 +333,7 @@ def generate_html_virtual_scroll_fix(file_mapping: dict[str, str | Path], output
     
     final_html = html_header_part + js_engine_part
     output_path.write_text(final_html, encoding="utf-8")
-    print(f"全屏修复版 HTML 已成功生成: {output_path.resolve()}")
+    print(f"节点复用零转圈版 HTML 已成功生成: {output_path.resolve()}")
 
 if __name__ == "__main__":
     input_files = {
@@ -286,4 +342,4 @@ if __name__ == "__main__":
         'bottle': 'tmp/action/n78_bottle.json'
     }
     output_html = "tmp/action/compare_result.html"
-    generate_html_virtual_scroll_fix(input_files, output_html)
+    generate_html_dom_pool(input_files, output_html)
