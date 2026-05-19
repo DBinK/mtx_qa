@@ -107,10 +107,10 @@ def label_desc_and_action(
 # 目录 
 # src_csv = "tmp/paths/0511_sample.csv"
 # src_csv = "tmp/select/n7.csv"
-# src_csv = "tmp/select/n78.csv"
-src_csv = "tmp/select/n5.csv"
+src_csv = "tmp/select/n78.csv"
+# src_csv = "tmp/select/n5.csv"
 
-rets_json = f"tmp/{Path(src_csv).stem}.json" 
+rets_json = f"tmp/{Path(src_csv).stem}_nodesc.json" 
 
 # 运行参数
 # model_id = ModelID.ALIYUN
@@ -127,8 +127,8 @@ video_list = df["path"].to_list()
 # 参数配置
 args = [(vid_path, model_id, max_width, translate) for vid_path in video_list]
 
-ret_list = parallel_map(func=label_desc_and_action, iterable=args, num_workers=96)
-# ret_list = parallel_map(func=label_action_only, iterable=args, num_workers=96)
+# ret_list = parallel_map(func=label_desc_and_action, iterable=args, num_workers=96, show_progress=True)
+ret_list = parallel_map(func=label_action_only, iterable=args, num_workers=96, show_progress=True)
 
 ret_list.sort(key=lambda x: x.get("name", "\uffff"))  # 按视频 name 排序
 
