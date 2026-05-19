@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import polars as pl
 from rich import print as rprint
@@ -22,7 +23,10 @@ def label_action_only(
     clip_info = ret_clip_info.unwrap()
     
     # 初始化结果字典
-    ret_dict = {"video_path": vid_path}
+    ret_dict = {
+        "name": Path(vid_path).name,
+        "video_path": vid_path,
+    }
 
     # 动作标注
     action_dict = label_video_action(
@@ -56,7 +60,10 @@ def label_desc_and_action(
     clip_info = ret_clip_info.unwrap()
     
     # 初始化结果字典
-    ret_dict = {"video_path": vid_path}
+    ret_dict = {
+        "name": Path(vid_path).name,
+        "video_path": vid_path,
+    }
     
     # 动作描述
     desc_dict = label_video_desc(
@@ -99,8 +106,11 @@ def label_desc_and_action(
 
 # 目录 
 # src_csv = "tmp/paths/0511_sample.csv"
-src_csv = "tmp/select/n7.csv"
-rets_json = "tmp/n7.json" 
+# src_csv = "tmp/select/n7.csv"
+# src_csv = "tmp/select/n78.csv"
+src_csv = "tmp/select/n5.csv"
+
+rets_json = f"tmp/{Path(src_csv).stem}.json" 
 
 # 运行参数
 # model_id = ModelID.ALIYUN
@@ -117,9 +127,10 @@ video_list = df["path"].to_list()
 # 参数配置
 args = [(vid_path, model_id, max_width, translate) for vid_path in video_list]
 
-# ret_list = parallel_map(func=label_desc_and_action, iterable=args, num_workers=96)
-ret_list = parallel_map(func=label_action_only, iterable=args, num_workers=96)
-ret_list.sort(key=lambda x: x['video_path'])  # 按视频路径排序
+ret_list = parallel_map(func=label_desc_and_action, iterable=args, num_workers=96)
+# ret_list = parallel_map(func=label_action_only, iterable=args, num_workers=96)
+
+ret_list.sort(key=lambda x: x.get("name", "\uffff"))  # 按视频 name 排序
 
 ## 保存结果
 with open(rets_json, "w") as f:
