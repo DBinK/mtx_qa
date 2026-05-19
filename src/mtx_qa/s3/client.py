@@ -57,7 +57,7 @@ class MinioClient:
         prefix: str,
         bucket_name: Buckets = Buckets.SRC,
         recursive: bool = False
-    ) -> list:
+    ) -> list[str]:
         """
         列出MinIO存储桶中的文件
         
@@ -72,11 +72,11 @@ class MinioClient:
         try:
             client = self._create_client()
             objects = client.list_objects(
-                bucket_name=bucket_name,
+                bucket_name=bucket_name.value,
                 prefix=prefix,
                 recursive=recursive
             )
-            return [obj.object_name for obj in objects]
+            return [obj.object_name for obj in objects if (obj.object_name is not None)]
         except Exception as e:
             rprint(f"列出文件失败: {e}")
             return []
@@ -110,7 +110,7 @@ class MinioClient:
             
             client = self._create_client()
             client.put_object(
-                bucket_name=bucket_name,
+                bucket_name=bucket_name.value,
                 object_name=object_name,
                 data=BytesIO(data),
                 length=len(data),
@@ -153,7 +153,7 @@ class MinioClient:
         try:
             # 上传文件
             client.fput_object(
-                bucket_name=bucket_name,
+                bucket_name=bucket_name.value,
                 object_name=object_name,
                 file_path=str(file_path),
                 content_type=content_type,
@@ -187,7 +187,7 @@ class MinioClient:
         try:
             client = self._create_client()
             client.fget_object(
-                bucket_name=bucket_name,
+                bucket_name=str(bucket_name),
                 object_name=object_name,
                 file_path=str(file_path)
             )
@@ -221,7 +221,7 @@ class MinioClient:
             expiration = timedelta(hours=expires_hours)
             
             presigned_url = client.presigned_get_object(
-                bucket_name=bucket_name,
+                bucket_name=bucket_name.value,
                 object_name=object_name,
                 expires=expiration
             )
@@ -247,10 +247,24 @@ class MinioClient:
             对象是否存在
         """
         client = self._create_client()
-        try:
-            # 尝试获取对象信息
-            client.stat_object(bucket_name=bucket_name, object_name=object_name)
+        try:  # 尝试获取对象信息
+            client.stat_object(bucket_name=bucket_name.value, object_name=object_name)
             return True
         except Exception:
             return False
+
+
+if __name__ == "__main__":
+    
+    vids_dir = "test/vids/"
+    
+    client = MinioClient()
+    files = client.list_files(vids_dir)
+    rprint(files)
+    
+    url = []
+    for file in files:
+        url.append(client.gen_presigned_url(file))
+    
+    rprint(url)
 
