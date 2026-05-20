@@ -10,9 +10,18 @@ from mtx_qa.custom.robotera.prepare_tasks import find_clip_info_from_clip_path
 from mtx_qa.utils.parallel import parallel_map
 from mtx_qa.vlm.config import ModelID 
 
+def index_to_sec(index: int, sec_per_action: int, frames_per_action: int):
+    return index * sec_per_action / frames_per_action  
+
+def trans_action_dict(action_dict: dict, sec_per_action: int, frames_per_action: int):
+    return {
+        f"{index_to_sec(idx, sec_per_action, frames_per_action):.2f}": v 
+        for idx, v in enumerate(action_dict.values())
+    }
+
 
 def label_action_only(
-    vid_path: str, model_id: ModelID, max_width=640, translate=False
+    vid_path: str, model_id: ModelID, max_width=640, sec_per_action=1, frames_per_action=2, translate=False
 ):
         
     # 获取视频信息
@@ -26,6 +35,8 @@ def label_action_only(
     ret_dict = {
         "name": Path(vid_path).name,
         "video_path": vid_path,
+        "sec_per_action": sec_per_action,
+        "frames_per_action": frames_per_action,
     }
 
     # 动作标注
@@ -34,23 +45,25 @@ def label_action_only(
         clip_info=clip_info,
         model_id=model_id,
         max_width=max_width,
-        sec_per_action=1,        # 每隔 x 秒描述一个动作 (采样间隔)
-        frames_per_action=2,     # 每个动作间隔再均匀采样 y 帧 (帧组)
+        sec_per_action=sec_per_action,  # 每隔 x 秒描述一个动作 (采样间隔)
+        frames_per_action=frames_per_action,  # 每个动作间隔再均匀采样 y 帧 (帧组)
         ext_prompt="",
         translate=translate,
     )
     if action_dict is None:
         return None
-    
+
+    # 转换动作索引的数字键值为时间键值
+    actions_with_time = trans_action_dict(action_dict, sec_per_action, frames_per_action)
     # 合并结果
-    ret_dict.update(action_dict)
+    ret_dict.update(actions_with_time)
     # rprint(ret_dict)
-    
+
     return ret_dict
 
 
 def label_desc_and_action(
-    vid_path: str, model_id: ModelID, max_width=640, translate=False
+    vid_path: str, model_id: ModelID, max_width=640, sec_per_action=1, frames_per_action=2, translate=False
 ):
     # 获取视频信息
     ret_clip_info = find_clip_info_from_clip_path(vid_path)
@@ -63,6 +76,8 @@ def label_desc_and_action(
     ret_dict = {
         "name": Path(vid_path).name,
         "video_path": vid_path,
+        "sec_per_action": sec_per_action,
+        "frames_per_action": frames_per_action,
     }
     
     # 动作描述
@@ -87,17 +102,20 @@ def label_desc_and_action(
         clip_info=clip_info,
         model_id=model_id,
         max_width=max_width,
-        sec_per_action=1,        # 每隔 x 秒描述一个动作 (采样间隔)
-        frames_per_action=2,     # 每个动作间隔再均匀采样 y 帧 (帧组)
+        sec_per_action=sec_per_action,      # 每隔 x 秒描述一个动作 (采样间隔)
+        frames_per_action=frames_per_action,     # 每个动作间隔再均匀采样 y 帧 (帧组)
         ext_prompt=ext_prompt,
         translate=translate,
     )
     if action_dict is None:
         return None
     
+    # 转换动作索引的数字键值为时间键值
+    actions_with_time = trans_action_dict(action_dict, sec_per_action, frames_per_action)
+    
     # 合并结果
     ret_dict.update(desc_dict)
-    ret_dict.update(action_dict)
+    ret_dict.update(actions_with_time)
     
     # rprint(ret_dict)
     

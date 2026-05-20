@@ -170,8 +170,7 @@ def generate_html_dom_pool(file_mapping: dict[str, str | Path], output_html_path
 <body>
 
 <div class="header">
-    <h1>JSON 组别全量对比 (DOM 复用流畅版)</h1>
-    <p>内核升级：采用 Pool 复用机制，滚动时仅对局部数据进行清洗替换，全面消除本地视频重绘加载的圈圈。</p>
+    <h1>JSON 组别全量对比 </h1>
 </div>
 
 <div class="viewport-container" id="viewport">

@@ -9,16 +9,25 @@ from mtx_qa.vlm.config import get_config, ModelID
 from mtx_qa.custom.robotera.prompt_action import build_video_action_messages
 
 
-def label_video_action(vid_path: str, clip_info: ClipInfo, model_id: ModelID, max_width=640, sec_per_action: float = 1.0, frames_per_action: int = 3, ext_prompt: str = "", translate=False):
+def label_video_action(
+    vid_path: str,
+    clip_info: ClipInfo,
+    model_id: ModelID,
+    max_width=640,
+    sec_per_action: float = 1.0,
+    frames_per_action: int = 3,
+    ext_prompt: str = "",
+    translate=False,
+) -> None | dict:
     """
     对视频进行动作标注
-    
+
     Args:
         vid_path: 视频文件路径
         model_id: 模型ID
         act_per_sec: 每秒描述的动作数量（采样间隔的倒数）
         frames_per_act: 每个动作间隔采样的帧数
-    
+
     Returns:
         dict: VLM返回的动作描述结果，如果失败则返回None
     """
