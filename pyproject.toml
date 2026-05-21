@@ -20,6 +20,7 @@ dependencies = [
     "orjson>=3.11.9",
     "polars>=1.40.1",
     "pydantic>=2.13.3",
+    "pysubs2>=1.8.1",
     "requests>=2.34.0",
     "rich>=15.0.0",
     "send2trash>=2.1.0",

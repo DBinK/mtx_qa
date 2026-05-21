@@ -54,7 +54,7 @@ class MinioClient:
     
     def list_files(
         self,
-        prefix: str,
+        prefix: str | Path,
         bucket_name: Buckets = Buckets.SRC,
         recursive: bool = False
     ) -> list[str]:
@@ -69,6 +69,7 @@ class MinioClient:
         Returns:
             包含文件信息的列表，每个元素为一个字典，包含文件名、大小、修改时间等信息
         """
+        prefix = str(prefix)
         try:
             client = self._create_client()
             objects = client.list_objects(
@@ -84,7 +85,7 @@ class MinioClient:
     def upload_bytes(
         self,
         data: bytes | str,
-        object_name: str,
+        object_name: str | Path,
         bucket_name: Buckets = Buckets.SRC,
         content_type: str = "application/octet-stream",
         metadata: dict | None = None
@@ -104,6 +105,7 @@ class MinioClient:
         """
         from io import BytesIO
         
+        object_name = str(object_name)
         try:
             if isinstance(data, str):
                 data = data.encode('utf-8')
@@ -111,7 +113,7 @@ class MinioClient:
             client = self._create_client()
             client.put_object(
                 bucket_name=bucket_name.value,
-                object_name=object_name,
+                object_name=str(object_name),
                 data=BytesIO(data),
                 length=len(data),
                 content_type=content_type,
@@ -125,7 +127,7 @@ class MinioClient:
     def upload_file(
         self,
         file_path: str | Path,
-        object_name: str,
+        object_name: str | Path,
         bucket_name: Buckets = Buckets.SRC,
         content_type: str = "application/octet-stream",
         metadata: dict | None = None
@@ -145,6 +147,7 @@ class MinioClient:
         """
         client = self._create_client()
         file_path = Path(file_path)
+        object_name = str(object_name)
         
         # 检查文件是否存在
         if not file_path.exists():
@@ -154,7 +157,7 @@ class MinioClient:
             # 上传文件
             client.fput_object(
                 bucket_name=bucket_name.value,
-                object_name=object_name,
+                object_name=str(object_name),
                 file_path=str(file_path),
                 content_type=content_type,
                 metadata=metadata
@@ -167,7 +170,7 @@ class MinioClient:
     def download_file(
         self,
         file_path: str | Path,
-        object_name: str,
+        object_name: str | Path,
         bucket_name: Buckets = Buckets.SRC
     ) -> bool:
         """
@@ -181,14 +184,15 @@ class MinioClient:
         Returns:
             下载是否成功
         """
+        object_name = Path(object_name)
         file_path = Path(file_path)
         file_path.parent.mkdir(parents=True, exist_ok=True)
         
         try:
             client = self._create_client()
             client.fget_object(
-                bucket_name=str(bucket_name),
-                object_name=object_name,
+                bucket_name=bucket_name.value,
+                object_name=str(object_name),
                 file_path=str(file_path)
             )
             return True
@@ -198,7 +202,7 @@ class MinioClient:
     
     def gen_presigned_url(
         self,
-        object_name: str,
+        object_name: str | Path,
         bucket_name: Buckets = Buckets.SRC,
         expires_hours: int = 24
     ) -> str:
@@ -216,6 +220,7 @@ class MinioClient:
         from datetime import timedelta
         
         client = self._create_client()
+        object_name = str(object_name)
         try:
             # 将小时转换为timedelta
             expiration = timedelta(hours=expires_hours)
@@ -233,7 +238,7 @@ class MinioClient:
     
     def file_exists(
         self,
-        object_name: str,
+        object_name: str | Path,
         bucket_name: Buckets = Buckets.SRC
     ) -> bool:
         """
@@ -248,7 +253,7 @@ class MinioClient:
         """
         client = self._create_client()
         try:  # 尝试获取对象信息
-            client.stat_object(bucket_name=bucket_name.value, object_name=object_name)
+            client.stat_object(bucket_name=bucket_name.value, object_name=str(object_name))
             return True
         except Exception:
             return False
