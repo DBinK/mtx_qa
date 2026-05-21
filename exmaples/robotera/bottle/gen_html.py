@@ -2,20 +2,24 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-def generate_html_dom_pool(file_mapping: dict[str, str | Path], output_html_path: str | Path) -> None:
-    """
-    读取多组不同结构的 JSON 列表，通过 name 字段对齐。
-    引入【DOM 节点复用池】技术，固定可视区 HTML 元素，滚动时仅更新数据不销毁视频组件，根治转圈问题。
+
+def generate_html_dom_pool(
+    file_mapping: dict[str, str | Path], output_html_path: str | Path
+) -> None:
+    """读取多组不同结构的 JSON 列表，通过 name 字段对齐。
+
+    引入【DOM 节点复用池】技术，固定可视区 HTML 元素，滚动时仅更新数据不销毁视频组件，并自动加载同名 .vtt
+    字幕。
     """
     output_path = Path(output_html_path)
     aligned_data = defaultdict(dict)
     all_names = set()
-    
+
     for key, file_path in file_mapping.items():
         p = Path(file_path)
         if not p.exists():
             continue
-            
+
         with p.open("r", encoding="utf-8") as f:
             try:
                 data_list = json.load(f)
@@ -31,27 +35,38 @@ def generate_html_dom_pool(file_mapping: dict[str, str | Path], output_html_path
 
     sorted_names = sorted(list(all_names))
     file_keys = list(file_mapping.keys())
-    first_key = file_keys[0]
-    
+
     frontend_rows = []
     for name in sorted_names:
         relative_video_path = f"videos/{name}"
+        # 动态替换后缀生成对应的 vtt 路径（例如 videos/abc.mp4 -> videos/abc.vtt）
+        video_path_obj = Path(relative_video_path)
+        relative_vtt_path = str(video_path_obj.with_suffix(".vtt"))
+
         row_data = {
             "name": name,
             "video_path": relative_video_path,
-            "columns": {}
+            "vtt_path": relative_vtt_path,  # 注入字幕路径
+            "columns": {},
         }
-        
+
         for key in file_keys:
             item_data = aligned_data[name].get(key)
             if item_data is not None:
-                row_data["columns"][key] = json.dumps(item_data, ensure_ascii=False, indent=4)
+                row_data["columns"][key] = json.dumps(
+                    item_data, ensure_ascii=False, indent=4
+                )
             else:
                 row_data["columns"][key] = None
-                
+
         frontend_rows.append(row_data)
 
-    th_elements = "".join([f'                <th class="col-compare">组别: {key}</th>\n' for key in file_keys])
+    th_elements = "".join(
+        [
+            f'                <th class="col-compare">组别: {key}</th>\n'
+            for key in file_keys
+        ]
+    )
 
     html_header_part = f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -139,6 +154,13 @@ def generate_html_dom_pool(file_mapping: dict[str, str | Path], output_html_path
         .video-preview-box {{ display: flex; flex-direction: column; gap: 8px; }}
         .video-title {{ font-size: 13px; font-weight: bold; color: #0d6efd; word-break: break-all; }}
         video {{ width: 100%; border-radius: 4px; background-color: #000; }}
+        video::cue {{
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+            
+            font-size: 36px; 
+            background: rgba(0, 0, 0, 0.7); 
+            color: #fff;
+        }}
         
         pre[class*="language-"] {{
             margin: 0 !important;
@@ -280,10 +302,26 @@ def generate_html_dom_pool(file_mapping: dict[str, str | Path], output_html_path
                     slot.videoNode.style.display = 'block';
                     if (slot.videoNode.getAttribute('src') !== item.video_path) {
                         slot.videoNode.src = item.video_path;
+                        
+                        // 清理并重新挂载字幕轨道，彻底解决滚动复用时字幕错乱残留问题
+                        const existTrack = slot.videoNode.querySelector('track');
+                        if (existTrack) existTrack.remove();
+                        
+                        if (item.vtt_path) {
+                            const track = document.createElement('track');
+                            track.kind = 'subtitles';
+                            track.src = item.vtt_path;
+                            track.srclang = 'zh';
+                            track.label = '中文';
+                            track.default = true;
+                            slot.videoNode.appendChild(track);
+                        }
                     }
                 } else {
                     slot.videoNode.style.display = 'none';
                     slot.videoNode.src = '';
+                    const existTrack = slot.videoNode.querySelector('track');
+                    if (existTrack) existTrack.remove();
                 }
                 
                 // B. 动态替换数据对比列
@@ -314,7 +352,9 @@ def generate_html_dom_pool(file_mapping: dict[str, str | Path], output_html_path
             // 将剩余未用到的 DOM 槽位隐藏隐藏，避免残影
             for (let i = poolIndex; i < POOL_SIZE; i++) {
                 domPool[i].rowNode.style.display = 'none';
-                domPool[i].videoNode.src = ''; // 释放不再可见的视频流流
+                domPool[i].videoNode.src = ''; // 释放不再可见的视频流
+                const existTrack = domPool[i].videoNode.querySelector('track');
+                if (existTrack) existTrack.remove();
             }
         }
         
@@ -327,18 +367,23 @@ def generate_html_dom_pool(file_mapping: dict[str, str | Path], output_html_path
 </html>
 """
 
-    js_engine_part = js_engine_part.replace("__DATA_PLACEHOLDER__", json.dumps(frontend_rows, ensure_ascii=False))
-    js_engine_part = js_engine_part.replace("__KEYS_PLACEHOLDER__", json.dumps(file_keys))
-    
+    js_engine_part = js_engine_part.replace(
+        "__DATA_PLACEHOLDER__", json.dumps(frontend_rows, ensure_ascii=False)
+    )
+    js_engine_part = js_engine_part.replace(
+        "__KEYS_PLACEHOLDER__", json.dumps(file_keys)
+    )
+
     final_html = html_header_part + js_engine_part
     output_path.write_text(final_html, encoding="utf-8")
     print(f"节点复用零转圈版 HTML 已成功生成: {output_path.resolve()}")
 
+
 if __name__ == "__main__":
     input_files = {
-        'nodesc': 'tmp/action/n78_nodesc.json',
-        'desc': 'tmp/action/n78.json',
-        'bottle': 'tmp/action/n78_bottle.json'
+        "nodesc": "tmp/action/n78_nodesc.json",
+        "desc": "tmp/action/n78.json",
+        "bottle": "tmp/action/n78_bottle.json",
     }
     output_html = "tmp/action/compare_result.html"
-    generate_html_dom_pool(input_files, output_html)
+    generate_html_dom_pool(input_files, output_html) # type: ignore

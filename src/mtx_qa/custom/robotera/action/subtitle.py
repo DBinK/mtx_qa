@@ -1,4 +1,6 @@
 
+import re
+
 from mtx_qa.media.executor import CmdResult
 from pathlib import Path
 import subprocess
@@ -8,12 +10,11 @@ from pysubs2 import SSAEvent, SSAFile, make_time
 from mtx_qa.media.executor import run_ffmpeg_sync
 from mtx_qa.s3.client import MinioClient
 
-
-def action_to_sub(action_dict: dict, format: str = "srt", save_path: str | Path | None = None) -> str:
+    
+def action_to_sub(actions: list[dict], format: str = "srt", save_path: str | Path | None = None) -> str:
     """将动作时间戳字典转换为 WebVTT 格式的字符串。"""
     subs = SSAFile()
 
-    actions = action_dict.get("actions", [])
     for item in actions:
         if not isinstance(item, dict):
             continue
@@ -80,7 +81,7 @@ def add_subtitle_to_video(
 
 if __name__ == "__main__":
 
-    action_dict = {
+    label_dict = {
         "actions": [
             {
                 "start_sec": 0.0,
@@ -117,7 +118,7 @@ if __name__ == "__main__":
         rprint(f"下载文件 {vid_path} 失败，程序退出")
         exit(1)
 
-    vtt_str = action_to_sub(action_dict, save_path=sub_vtt_path)
+    vtt_str = action_to_sub(label_dict["actions"], save_path=sub_vtt_path)
     rprint(vtt_str)
 
     result = add_subtitle_to_video(vtt_str, vid_path, sub_vid_path)
