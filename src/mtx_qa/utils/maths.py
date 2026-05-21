@@ -5,7 +5,12 @@
 
 import random
 
-def random_sample(lst: list, ratio: float, seed: int | None = None) -> list:
+from typing import TypeVar
+
+T = TypeVar("T")
+
+
+def random_sample(lst: list[T], ratio: float, seed: int | None = None) -> list[T]:
     """
     从列表中随机抽取指定比例的元素
     
@@ -34,7 +39,7 @@ def random_sample(lst: list, ratio: float, seed: int | None = None) -> list:
     return random.sample(lst, sample_size)
 
 
-def uniform_sample(lst: list, ratio: float) -> list:
+def uniform_sample(lst: list[T], ratio: float) -> list[T]:
     """
     从列表中均匀抽取指定比例的元素（等间隔采样）
     
