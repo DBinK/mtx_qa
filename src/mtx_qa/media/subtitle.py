@@ -9,7 +9,7 @@ from mtx_qa.media.executor import run_ffmpeg_sync
 from mtx_qa.s3.client import MinioClient
 
 
-def action_to_srt(action_dict: dict) -> str:
+def action_to_srt(action_dict: dict, save_path: str | Path | None = None) -> str:
     """将动作时间戳字典转换为 WebVTT 格式的字符串。"""
     subs = SSAFile()
 
@@ -26,21 +26,32 @@ def action_to_srt(action_dict: dict) -> str:
         start_ms = make_time(ms=int(start_sec * 1000))
         end_ms = make_time(ms=int(end_sec * 1000))
 
-        event = SSAEvent(start=start_ms, end=end_ms, text=action_text)
+        text = f"{start_sec:.2f}-{end_sec:.2f}--{action_text}"
+
+        event = SSAEvent(start=start_ms, end=end_ms, text=text)
         subs.append(event)
+
+    if save_path:
+        subs.save(save_path)
 
     return subs.to_string(format_="srt")
 
 
-# 示例：内存字符串字幕直接嵌入 MP4
 def add_subtitle_to_video(
     subtitle_str: str,
     video_path: str | Path,
     output_path: str | Path | None = None,
-    verbose=True,
+    verbose: bool = True,
 ) -> CmdResult:
-    video_path = str(video_path)
-    output_path = str(output_path) if output_path else video_path
+    """使用 FFmpeg 将字幕嵌入视频，支持安全覆盖原文件。"""
+    video_p = Path(video_path)
+    
+    # 区分输出路径，若是原地覆盖则生成带有 _temp 后缀的临时路径
+    if output_path is None or output_path == video_path:
+        out_p = video_p.with_name(f"{video_p.stem}_temp{video_p.suffix}")
+    else:
+        out_p = Path(output_path)
+
     subtitle_bytes = subtitle_str.encode("utf-8")
 
     cmd = [
@@ -48,56 +59,63 @@ def add_subtitle_to_video(
         "-y",
         "-nostdin",
         "-loglevel", "error",
-        "-i", video_path,
+        "-i", str(video_p),
         "-i", "pipe:0",
         "-c:v", "copy",
         "-c:a", "copy",
         "-c:s", "mov_text",
         "-metadata:s:s:0", "language=eng",
-        output_path
-    ]  # fmt: skip
+        str(out_p)
+    ]
 
-    return run_ffmpeg_sync(cmd, verbose, subtitle_bytes)
+    result = run_ffmpeg_sync(cmd, verbose, subtitle_bytes)
 
+    # 只有当用户期望覆盖原文件且执行成功时，才执行替换操作
+    if output_path is None and result.success:
+        out_p.replace(video_p)
 
-action_dict = {
-    "actions": [
-        {
-            "start_sec": 0.0,
-            "end_sec": 1.2,
-            "action": "reach for bottle cap with right hand",
-        },
-        {
-            "start_sec": 1.2,
-            "end_sec": 3.5,
-            "action": "place bottle cap on left bottle with right hand",
-        },
-        {
-            "start_sec": 3.6,
-            "end_sec": 4.8,
-            "action": "pick up second bottle cap with right hand",
-        },
-        {
-            "start_sec": 4.9,
-            "end_sec": 7.0,
-            "action": "place bottle cap on right bottle with right hand",
-        },
-    ],
-}
+    return result
 
-mc = MinioClient()
+if __name__ == "__main__":
 
-s3_path = Path("test/n78/013c0ae7.mp4")
-vid_path = Path("tmp/action/n78/013c0ae7.mp4")
-sub_path = vid_path.with_suffix(".sub.mp4")
+    action_dict = {
+        "actions": [
+            {
+                "start_sec": 0.0,
+                "end_sec": 1.2,
+                "action": "reach for bottle cap with right hand",
+            },
+            {
+                "start_sec": 1.2,
+                "end_sec": 3.5,
+                "action": "place bottle cap on left bottle with right hand",
+            },
+            {
+                "start_sec": 3.6,
+                "end_sec": 4.8,
+                "action": "pick up second bottle cap with right hand",
+            },
+            {
+                "start_sec": 4.9,
+                "end_sec": 7.0,
+                "action": "place bottle cap on right bottle with right hand",
+            },
+        ],
+    }
 
-is_downloaded = mc.download_file(vid_path, s3_path)
-if not is_downloaded:
-    rprint(f"下载文件 {vid_path} 失败，程序退出")
-    exit(1)
+    mc = MinioClient()
 
-vtt_str = action_to_srt(action_dict)
-rprint(vtt_str)
+    s3_path = Path("test/n78/013c0ae7.mp4")
+    vid_path = Path("tmp/action/n78/013c0ae7.mp4")
+    sub_vid_path = vid_path
 
-result = add_subtitle_to_video(vtt_str, vid_path, sub_path)
-rprint(result)
+    is_downloaded = mc.download_file(vid_path, s3_path)
+    if not is_downloaded:
+        rprint(f"下载文件 {vid_path} 失败，程序退出")
+        exit(1)
+
+    vtt_str = action_to_srt(action_dict)
+    rprint(vtt_str)
+
+    result = add_subtitle_to_video(vtt_str, vid_path, sub_vid_path)
+    rprint(result)
