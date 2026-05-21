@@ -157,7 +157,7 @@ def generate_html_dom_pool(
         video::cue {{
             font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
             
-            font-size: 36px; 
+            font-size: 42px; 
             background: rgba(0, 0, 0, 0.7); 
             color: #fff;
         }}
@@ -381,9 +381,9 @@ def generate_html_dom_pool(
 
 if __name__ == "__main__":
     input_files = {
+        "bottle": "tmp/action/n78_bottle.json",
         "nodesc": "tmp/action/n78_nodesc.json",
         "desc": "tmp/action/n78.json",
-        "bottle": "tmp/action/n78_bottle.json",
     }
     output_html = "tmp/action/compare_result.html"
     generate_html_dom_pool(input_files, output_html) # type: ignore
