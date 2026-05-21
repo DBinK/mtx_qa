@@ -71,7 +71,7 @@ def add_subtitle_to_video(
     result = run_ffmpeg_sync(cmd, verbose, subtitle_bytes)
 
     # 只有当用户期望覆盖原文件且执行成功时，才执行替换操作
-    if output_path is None and result.success:
+    if (output_path is None or output_path == video_path) and result.success:
         out_p.replace(video_p)
 
     return result
