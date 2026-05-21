@@ -77,7 +77,7 @@ class ClipInfo(NamedTuple):
     @classmethod
     def from_path(cls, path: str | Path) -> "ClipInfo":
         # 延迟导入以避免循环导入
-        from mtx_qa.custom.robotera.prepare_tasks import find_clip_info_from_clip_path
+        from mtx_qa.custom.robotera.prepare_clip import find_clip_info_from_clip_path
         return find_clip_info_from_clip_path(path).unwrap_or(cls("", "", 0.0))
         # return find_clip_info_from_clip_path(path).expect(f"未找到路径为{path}的ClipInfo")
 

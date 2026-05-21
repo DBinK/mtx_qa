@@ -5,7 +5,7 @@ from nonone import Result, err, ok
 from rich import print as rprint
 import orjson
 
-from mtx_qa.custom.robotera.prompt_desc import build_messages
+from mtx_qa.custom.robotera.desc.prompt import build_messages
 from mtx_qa.custom.robotera.structs import ClipInfo, ClipDesc
 
 from mtx_qa.db.manager import TaskManager

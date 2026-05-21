@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from codetiming import Timer
-from mtx_qa.custom.robotera.prompt_desc import build_messages
+from mtx_qa.custom.robotera.desc.prompt import build_messages
 from mtx_qa.custom.robotera.structs import ClipInfo, ClipDesc
 from mtx_qa.media.metadata import get_video_duration
 from mtx_qa.media.sample import extract_frames

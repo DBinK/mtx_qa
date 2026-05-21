@@ -3,7 +3,7 @@ from pathlib import Path
 
 from rich import print as rprint
 
-from mtx_qa.custom.robotera.prepare_tasks import find_clips_from_clip_path_list
+from mtx_qa.custom.robotera.prepare_clip import find_clips_from_clip_path_list
 from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import TaskStage
 from mtx_qa.utils.files import find_files

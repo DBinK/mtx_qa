@@ -2,7 +2,7 @@ from pathlib import Path
 
 from rich import print as rprint
 
-from mtx_qa.custom.robotera.prepare_tasks import find_clips_from_vid_root
+from mtx_qa.custom.robotera.prepare_clip import find_clips_from_vid_root
 from mtx_qa.custom.robotera.structs import ClipInfo
 from mtx_qa.db.schema import TaskStage
 from mtx_qa.utils.recorder import CsvWriter, Recorder

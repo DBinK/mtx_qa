@@ -9,7 +9,7 @@ from mtx_qa.media.executor import run_ffmpeg_sync
 from mtx_qa.s3.client import MinioClient
 
 
-def action_to_srt(action_dict: dict, save_path: str | Path | None = None) -> str:
+def action_to_sub(action_dict: dict, format: str = "srt", save_path: str | Path | None = None) -> str:
     """将动作时间戳字典转换为 WebVTT 格式的字符串。"""
     subs = SSAFile()
 
@@ -32,9 +32,9 @@ def action_to_srt(action_dict: dict, save_path: str | Path | None = None) -> str
         subs.append(event)
 
     if save_path:
-        subs.save(save_path)
+        subs.save(save_path)  # 会依照文件后缀名自动转换格式
 
-    return subs.to_string(format_="srt")
+    return subs.to_string(format_=format)
 
 
 def add_subtitle_to_video(
@@ -76,6 +76,8 @@ def add_subtitle_to_video(
 
     return result
 
+
+
 if __name__ == "__main__":
 
     action_dict = {
@@ -108,13 +110,14 @@ if __name__ == "__main__":
     s3_path = Path("test/n78/013c0ae7.mp4")
     vid_path = Path("tmp/action/n78/013c0ae7.mp4")
     sub_vid_path = vid_path
+    sub_vtt_path = vid_path.with_suffix(".vtt")
 
     is_downloaded = mc.download_file(vid_path, s3_path)
     if not is_downloaded:
         rprint(f"下载文件 {vid_path} 失败，程序退出")
         exit(1)
 
-    vtt_str = action_to_srt(action_dict)
+    vtt_str = action_to_sub(action_dict, save_path=sub_vtt_path)
     rprint(vtt_str)
 
     result = add_subtitle_to_video(vtt_str, vid_path, sub_vid_path)

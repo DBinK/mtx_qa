@@ -1,14 +1,15 @@
 
-from mtx_qa.custom.robotera.prompt_desc import build_messages
+from mtx_qa.custom.robotera.desc.prompt import build_messages
 from mtx_qa.custom.robotera.structs import ClipDesc
 from mtx_qa.vlm.b64 import cv2_list_to_base64
 import json_repair
 from rich import print as rprint
 
-from mtx_qa.custom.robotera.prepare_tasks import find_clip_info_from_clip_path
+from mtx_qa.custom.robotera.prepare_clip import find_clip_info_from_clip_path
 from mtx_qa.media.sample import extract_frames
 from mtx_qa.vlm.chatbot import ChatBot
 from mtx_qa.vlm.config import get_config, ModelID
+
 
 def label_video_desc(vid_path: str, model_id: ModelID, max_width=640, num_frames=5, translate=False):
     """
