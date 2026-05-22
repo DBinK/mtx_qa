@@ -36,8 +36,7 @@ scenes_dict = map_paths_to_scene(paths)
 # rprint(scenes_dict)
 
 csv_path = Path(f"data/summary/{batch}_summary.csv")
-csv_writer = CsvWriter(["batch_id", "scene", "file_count", "estimated_hours", "path"])
-recorder = Recorder(csv_path, csv_writer, auto_timestamp=True)
+recorder = Recorder(csv_path, CsvWriter(), auto_timestamp=True)
 
 SEC_PER_FILE = 20  # 预估每个视频包含的时长
 

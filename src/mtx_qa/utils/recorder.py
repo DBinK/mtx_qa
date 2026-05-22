@@ -43,37 +43,69 @@ class JsonlWriter:
 class CsvWriter:
     def __init__(
         self, 
-        fieldnames: list[str], 
+        fieldnames: list[str] | None = None, 
         auto_header: bool = True,
         extrasaction: Literal['raise', 'ignore'] = "raise",
         encoding: str = "utf-8"
     ):
-        self.fieldnames = fieldnames
+        self.fieldnames: list[str] = fieldnames if fieldnames is not None else []
         self.auto_header = auto_header
         self.extrasaction: Literal['raise', 'ignore'] = extrasaction
         self.encoding = encoding
-        self._writer = None
+        self._writer: csv.DictWriter | None = None
         self.file = None
+        self._opened = False
 
     def open(self, path: Path) -> None:
-        # CSV 同样开启行缓冲
         self.file = path.open("a", newline="", encoding=self.encoding, buffering=1)
-        self._writer = csv.DictWriter(
-            self.file, 
-            fieldnames=self.fieldnames,
-            extrasaction=self.extrasaction
-        )
-        
-        if self.auto_header and self.file.tell() == 0:
-            self._writer.writeheader()
-            self.flush()
+        self._opened = True
+        if self.file.tell() == 0:
+            self._writer = None
+        else:
+            self._ensure_writer()
+
+    def _ensure_writer(self) -> None:
+        if self._writer is None:
+            if not self.fieldnames or self.file is None:
+                return
+            self._writer = csv.DictWriter(
+                self.file,
+                fieldnames=self.fieldnames,
+                extrasaction=self.extrasaction
+            )
+            if self.auto_header:
+                self._writer.writeheader()
+
+    def _append_field_header(self, new_fields: list[str]) -> None:
+        if not new_fields or self.file is None:
+            return
+        self.file.seek(0, 2)
+        self.file.write(",".join(new_fields) + "\n")
+        self.file.flush()
 
     def write(self, item: dict[str, object]) -> None:
-        if self._writer:
-            try:
-                self._writer.writerow(item)
-            except ValueError as e:
-                print(f"CSV 写入失败: {e} | 数据: {item}")
+        if not self._opened:
+            return
+        serialized = {k: str(v) if not isinstance(v, str) else v for k, v in item.items()}
+        if self._writer is None:
+            self.fieldnames = list(serialized.keys())
+            self._ensure_writer()
+            if self._writer is None:
+                return
+        extra = [k for k in serialized if k not in self.fieldnames]
+        if extra:
+            self._append_field_header(extra)
+            self.fieldnames.extend(extra)
+            assert self.file is not None
+            self._writer = csv.DictWriter(
+                self.file,
+                fieldnames=self.fieldnames,
+                extrasaction=self.extrasaction
+            )
+        try:
+            self._writer.writerow(serialized)
+        except ValueError as e:
+            print(f"CSV 写入失败: {e} | 数据: {serialized}")
 
     def flush(self) -> None:
         if self.file:
@@ -104,12 +136,13 @@ class Recorder:
 
         self._handle_backup(auto_backup)
 
+        self._thread = threading.Thread(target=self._worker, daemon=True)
+        self._thread.start()
+
+    def _inject_timestamp(self) -> None:
         if self.auto_timestamp and isinstance(self.writer, CsvWriter):
             if "timestamp" not in self.writer.fieldnames:
                 self.writer.fieldnames.insert(0, "timestamp")
-
-        self._thread = threading.Thread(target=self._worker, daemon=True)
-        self._thread.start()
 
     def _handle_backup(self, auto_backup: bool) -> None:
         if not self.path.exists():
@@ -129,6 +162,7 @@ class Recorder:
 
     def _worker(self) -> None:
         self.writer.open(self.path)
+        self._inject_timestamp()
         try:
             while not (self._stop_event.is_set() and self.queue.empty()):
                 try:
