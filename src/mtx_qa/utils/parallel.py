@@ -2,15 +2,15 @@
 
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from multiprocessing import cpu_count
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Iterable, TypeVar
 
 from rich.progress import (
     BarColumn,
+    MofNCompleteColumn,
     Progress,
     SpinnerColumn,
     TextColumn,
     TimeRemainingColumn,
-    MofNCompleteColumn,
     track,
 )
 
@@ -19,6 +19,9 @@ from mtx_qa.utils.log import logger
 # ---------------------------------------------------------------------------- #
 #                                  并行执行函数                                   #
 # ---------------------------------------------------------------------------- #
+
+
+T = TypeVar("T")  # 函数返回值类型
 
 
 def _auto_submit(executor, func, item):
@@ -37,13 +40,13 @@ def _auto_submit(executor, func, item):
 
 
 def parallel_map(
-    func: Callable[..., Any],
+    func: Callable[..., T],
     iterable: Iterable,
     num_workers: int | None = None,
     use_process: bool = False,
     show_progress: bool = False,
     per_task_timeout: float | None = None,  # 单任务最大等待时间（秒）
-) -> list:
+) -> list[T]:
     """
     并行执行函数映射操作。
     

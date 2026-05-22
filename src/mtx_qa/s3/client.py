@@ -70,6 +70,8 @@ class MinioClient:
             包含文件信息的列表，每个元素为一个字典，包含文件名、大小、修改时间等信息
         """
         prefix = str(prefix)
+        if prefix and not prefix.endswith("/"):
+            prefix += "/"  # S3 风格路径需要以 / 结尾才能查询到这个目录下的所有文件
         try:
             client = self._create_client()
             objects = client.list_objects(
@@ -272,4 +274,3 @@ if __name__ == "__main__":
         url.append(client.gen_presigned_url(file))
     
     rprint(url)
-

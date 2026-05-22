@@ -19,6 +19,37 @@ class DataWriter(Protocol):
 
 # ---------- 具体策略实现 ----------
 
+class DebugWriter:
+    """调试写入器，不实际落盘，仅在内存中记录数据"""
+
+    def __init__(self, verbose: bool = False) -> None:
+        self.records: list[dict[str, object]] = []
+        self._opened = False
+        self.verbose = verbose
+
+    def open(self, path: Path) -> None:
+        self._opened = True
+        if self.verbose:
+            print(f"[DebugWriter] 打开文件: {path}")
+
+    def write(self, item: dict[str, object]) -> None:
+        if self._opened:
+            self.records.append(item)
+            if self.verbose:
+                print(f"[DebugWriter] 写入: {item}")
+        else:
+            print(f"[DebugWriter] 警告: 未打开文件，无法写入: {item}") if self.verbose else None
+
+    def flush(self) -> None:
+        if self.verbose:
+            print(f"[DebugWriter] flush {len(self.records)} 条记录")
+
+    def close(self) -> None:
+        if self.verbose:
+            print(f"[DebugWriter] 关闭，写入 {len(self.records)} 条记录")
+        self._opened = False
+
+        
 class JsonlWriter:
     def __init__(self) -> None:
         self.file = None
@@ -114,6 +145,7 @@ class CsvWriter:
     def close(self) -> None:
         if self.file:
             self.file.close()
+            print(f"[CsvWriter] 关闭文件: {self.file.name}")
 
 
 # ---------- 核心控制器 ----------
@@ -155,10 +187,12 @@ class Recorder:
         else:
             self.path.unlink()
 
-    def record(self, data: dict[str, object]) -> None:
+    def record(self, data: dict[str, object], verbose: bool = False) -> None:
         if self.auto_timestamp and "timestamp" not in data:
             data = {**data, "timestamp": datetime.now().isoformat()}
         self.queue.put(data)
+        if verbose:
+            print(data)
 
     def _worker(self) -> None:
         self.writer.open(self.path)
@@ -184,6 +218,12 @@ class Recorder:
         self._stop_event.set()
         if self._thread.is_alive():
             self._thread.join()
+
+    def __enter__(self) -> "Recorder":
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        self.close()
 
 
 # ---------- 使用示例 ----------
