@@ -104,6 +104,10 @@ class Recorder:
 
         self._handle_backup(auto_backup)
 
+        if self.auto_timestamp and isinstance(self.writer, CsvWriter):
+            if "timestamp" not in self.writer.fieldnames:
+                self.writer.fieldnames.insert(0, "timestamp")
+
         self._thread = threading.Thread(target=self._worker, daemon=True)
         self._thread.start()
 

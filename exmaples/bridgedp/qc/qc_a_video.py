@@ -9,7 +9,7 @@ from mtx_qa.vlm.config import ModelID, get_config
 from mtx_qa.custom.bridgedp.prompt_qc import build_messages
 from mtx_qa.custom.bridgedp.structs import FrameCheckResult
 
-chatbot = ChatBot(get_config(ModelID.ALIYUN), silent=True)
+chatbot = ChatBot(get_config(ModelID.VLLM), silent=True)
 meta_rules = FilterRules(
     min_width=720,
     min_height=720,

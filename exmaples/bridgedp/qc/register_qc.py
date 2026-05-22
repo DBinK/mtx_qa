@@ -17,7 +17,7 @@ task_params = {
     ).model_dump(),
 
     TaskStage.VLM: {
-        "model_id": ModelID.VLLM,
+        "model_id": ModelID.V5090,
         "max_width": 720,
         "num_frames": 5,
         # "interval_sec": 1.0,
