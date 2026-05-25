@@ -3,7 +3,7 @@ from mtx_qa.custom.robotera.structs import ClipInfo
 import json_repair
 from rich import print as rprint
 
-from mtx_qa.custom.robotera.prepare_clip import find_clip_info_from_clip_path
+from mtx_qa.custom.robotera.prepare_clip import find_clip_info_from_vid_path
 from mtx_qa.vlm.chatbot import ChatBot
 from mtx_qa.vlm.config import get_config, ModelID
 from mtx_qa.custom.robotera.action.prompt import build_video_action_messages

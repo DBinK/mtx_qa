@@ -3,10 +3,9 @@ from pathlib import Path
 
 from rich import print as rprint
 
-from mtx_qa.custom.robotera.prepare_clip import find_clips_from_clip_path_list
+from mtx_qa.custom.robotera.prepare_clip import find_clips_from_vid_path_list
 from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import TaskStage
-from mtx_qa.utils.files import find_files
 from mtx_qa.vlm.config import ModelID
 
 import json
@@ -22,7 +21,7 @@ missing_paths = [Path(p) for p in missing_dict.values()]
 rprint(f"从 {missing_json.name} 找到 {len(missing_paths)} 个视频路径")
 rprint(missing_paths[:3])
 
-missing_clips = find_clips_from_clip_path_list(missing_paths).unwrap_or([])
+missing_clips = find_clips_from_vid_path_list(missing_paths).unwrap_or([])
 rprint(f"从 {missing_json.name} 找到 {len(missing_clips)} 个视频片段信息")
 rprint(missing_clips[:3])
 

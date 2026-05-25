@@ -15,7 +15,7 @@ from mtx_qa.custom.robotera.structs import ClipInfo
 
 # === 底层工具函数 ===
 
-def from_csv_read_clip_paths(csv_path: Path) -> Result[list[Path], str]:
+def from_csv_read_vid_paths(csv_path: Path) -> Result[list[Path], str]:
     """从 CSV 文件读取视频片段路径列表"""
     clip_list: list[Path] = []
 
@@ -28,10 +28,10 @@ def from_csv_read_clip_paths(csv_path: Path) -> Result[list[Path], str]:
     return ok(clip_list)
 
 
-def from_clip_path_find_meta_path(clip_path: Path | str) -> Result[Path, str]:
+def from_vid_path_find_meta_path(vid_path: Path | str) -> Result[Path, str]:
     """根据视频片段路径找到对应的 meta.json 文件路径"""
-    clip_path = Path(clip_path)
-    current_dir = clip_path.parent
+    vid_path = Path(vid_path)
+    current_dir = vid_path.parent
     while True:
         meta_path = current_dir / "meta.json"
         if meta_path.exists():
@@ -39,18 +39,18 @@ def from_clip_path_find_meta_path(clip_path: Path | str) -> Result[Path, str]:
         if current_dir == current_dir.parent:  # 已经到达根目录
             break
         current_dir = current_dir.parent
-    return err(f"未找到 {clip_path} 对应的 meta.json 文件")
+    return err(f"未找到 {vid_path} 对应的 meta.json 文件")
 
 
-def from_clip_path_list_find_meta_path_list(clip_list: list[Path]) -> Result[list[Path], str]:
+def from_vid_path_list_find_meta_path_list(vid_list: list[Path]) -> Result[list[Path], str]:
     """根据视频片段路径列表找到对应的 meta.json 文件路径列表"""
     meta_list: list[Path] = []
-    for clip_path in track(clip_list, description="查找 meta.json 文件..."):
-        res = from_clip_path_find_meta_path(clip_path)
+    for vid_path in track(vid_list, description="查找 meta.json 文件..."):
+        res = from_vid_path_find_meta_path(vid_path)
         if res.is_ok():
             meta_list.append(res.unwrap())
         else:
-            rprint(f"❌ {clip_path}: {res.unwrap_err()}")
+            rprint(f"❌ {vid_path}: {res.unwrap_err()}")
     return ok(meta_list)
 
 
@@ -101,9 +101,9 @@ def from_meta_list_read_clip_info_list(meta_path_list: list[Path]) -> Result[lis
     return ok(clip_list)
 
 
-def filter_clip_info_list_by_paths(clip_info_list: list[ClipInfo], clip_path_list: list[Path]):
+def filter_clip_info_list_by_vid_paths(clip_info_list: list[ClipInfo], vid_path_list: list[Path]):
     """从视频片段路径列表中提取 ClipInfo 时, 去除多扫出来的的 ClipInfo"""
-    clip_path_set = set(clip_path_list)
+    clip_path_set = set(vid_path_list)
     filter_clip_info_list = [clip for clip in clip_info_list if (Path(clip.path) in clip_path_set)]
     filter_clip_info_list = list(set(filter_clip_info_list))  # 去重
     return ok(filter_clip_info_list)
@@ -113,8 +113,8 @@ def filter_clip_info_list_by_paths(clip_info_list: list[ClipInfo], clip_path_lis
 def find_clips_from_csv(csv_path: Path) -> Result[list[ClipInfo], str]:
     """从 CSV 文件中读取视频片段信息"""
     return (
-        from_csv_read_clip_paths(csv_path)
-        .and_then(from_clip_path_list_find_meta_path_list)
+        from_csv_read_vid_paths(csv_path)
+        .and_then(from_vid_path_list_find_meta_path_list)
         .and_then(from_meta_list_read_clip_info_list)
     )
 
@@ -126,20 +126,20 @@ def find_clips_from_vid_root(vid_root: Path) -> Result[list[ClipInfo], str]:
     return from_meta_list_read_clip_info_list(meta_path_list)
 
 
-def find_clips_from_clip_path_list(clip_path_list: list[Path]) -> Result[list[ClipInfo], str]:
+def find_clips_from_vid_path_list(vid_path_list: list[Path]) -> Result[list[ClipInfo], str]:
     """从视频片段路径列表中提取 ClipInfo"""
-    ret = from_clip_path_list_find_meta_path_list(clip_path_list).and_then(
+    ret = from_vid_path_list_find_meta_path_list(vid_path_list).and_then(
         from_meta_list_read_clip_info_list
     )
     if ret.is_err():
         return ret
-    filter_ret = filter_clip_info_list_by_paths(ret.unwrap(), clip_path_list)
+    filter_ret = filter_clip_info_list_by_vid_paths(ret.unwrap(), vid_path_list)
     return filter_ret
 
 # 单文件查询函数
-def find_clip_info_from_clip_path(clip_path: str | Path) -> Result[ClipInfo, Exception]:
-    clip_path = Path(clip_path)
-    meta_path = clip_path.parent / "meta.json"
+def find_clip_info_from_vid_path(vid_path: str | Path) -> Result[ClipInfo, Exception]:
+    vid_path = Path(vid_path)
+    meta_path = vid_path.parent / "meta.json"
     if not meta_path.exists():
         rprint(f"{meta_path} 不存在")
         return err(FileNotFoundError(f"{meta_path} 不存在"))
@@ -150,7 +150,7 @@ def find_clip_info_from_clip_path(clip_path: str | Path) -> Result[ClipInfo, Exc
         clips: list[dict] = data.get("clips", [])
         
         for clip in clips:
-            is_match = clip_path.name in clip.get("local_path", "")
+            is_match = vid_path.name in clip.get("local_path", "")
             # rprint(f"目标: /{clip_path.name}, 当前: {clip.get('local_path', '')}, 匹配: {is_match}")
             # breakpoint()
             
@@ -161,7 +161,7 @@ def find_clip_info_from_clip_path(clip_path: str | Path) -> Result[ClipInfo, Exc
                 return ok(clip_info)
             
         # 循环结束后没有找到匹配项
-        error_msg = f"未在 {meta_path} 中找到匹配 {clip_path.name} 的 clip 条目"
+        error_msg = f"未在 {meta_path} 中找到匹配 {vid_path.name} 的 clip 条目"
         rprint(error_msg)
         return err(ValueError(error_msg))
     
@@ -169,6 +169,11 @@ def find_clip_info_from_clip_path(clip_path: str | Path) -> Result[ClipInfo, Exc
         rprint(f"❌ 处理文件 {meta_path} 失败: {e}")
         return err(e)
 
+def build_lite_clips_from_vid_path_list(vid_path_list: list[Path]):
+    # 使用视频路径组装 ClipInfo (无预标注信息, 仅路径和视频时长)
+    return [ClipInfo.from_path_lite(vid_path) for vid_path in vid_path_list]
+    
+    
 
 # === 主程序入口 ===
 if __name__ == "__main__":
@@ -191,6 +196,6 @@ if __name__ == "__main__":
     # rprint(meta_list[:5])
 
     vid_path = "/home/ubuntu/Synadata_dev/jeff/Synadata/dyn-hamr/ego_hand_videos/202604/0417-0426/part_001/work-122/clips/家庭服务类/27130/62096_3714_12295.mp4"
-    ret = find_clip_info_from_clip_path(vid_path)
+    ret = find_clip_info_from_vid_path(vid_path)
     if ret.is_ok():
         rprint(ret.unwrap())

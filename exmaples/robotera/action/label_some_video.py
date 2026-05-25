@@ -6,7 +6,7 @@ from rich import print as rprint
 
 from mtx_qa.custom.robotera.action.label import label_video_action
 from mtx_qa.custom.robotera.desc.label import label_video_desc
-from mtx_qa.custom.robotera.prepare_clip import find_clip_info_from_clip_path
+from mtx_qa.custom.robotera.prepare_clip import find_clip_info_from_vid_path
 from mtx_qa.utils.parallel import parallel_map
 from mtx_qa.vlm.config import ModelID 
 
@@ -25,7 +25,7 @@ def label_action_only(
 ):
         
     # 获取视频信息
-    ret_clip_info = find_clip_info_from_clip_path(vid_path)
+    ret_clip_info = find_clip_info_from_vid_path(vid_path)
     if ret_clip_info.is_err():
         rprint(f"❌ 从路径 {vid_path} 提取 ClipInfo 失败: {ret_clip_info.unwrap_err()}")
         return None
@@ -66,7 +66,7 @@ def label_desc_and_action(
     vid_path: str, model_id: ModelID, max_width=640, sec_per_action=1, frames_per_action=2, translate=False
 ):
     # 获取视频信息
-    ret_clip_info = find_clip_info_from_clip_path(vid_path)
+    ret_clip_info = find_clip_info_from_vid_path(vid_path)
     if ret_clip_info.is_err():
         rprint(f"❌ 从路径 {vid_path} 提取 ClipInfo 失败: {ret_clip_info.unwrap_err()}")
         return None

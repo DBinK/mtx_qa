@@ -4,7 +4,7 @@ import polars as pl
 from rich import print as rprint
 
 from mtx_qa.custom.robotera.structs import ClipInfo
-from mtx_qa.custom.robotera.prepare_clip import find_clips_from_clip_path_list
+from mtx_qa.custom.robotera.prepare_clip import find_clips_from_vid_path_list
 
 df = pl.read_csv("tmp/paths/last_paths.csv")
 

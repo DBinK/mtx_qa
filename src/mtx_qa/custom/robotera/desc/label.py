@@ -5,7 +5,7 @@ from mtx_qa.vlm.b64 import cv2_list_to_base64
 import json_repair
 from rich import print as rprint
 
-from mtx_qa.custom.robotera.prepare_clip import find_clip_info_from_clip_path
+from mtx_qa.custom.robotera.prepare_clip import find_clip_info_from_vid_path
 from mtx_qa.media.sample import extract_frames
 from mtx_qa.vlm.chatbot import ChatBot
 from mtx_qa.vlm.config import get_config, ModelID
@@ -29,7 +29,7 @@ def label_video_desc(vid_path: str, model_id: ModelID, max_width=640, num_frames
     bot = ChatBot(get_config(model_id), True)
     
     # 获取视频信息
-    ret_clip_info = find_clip_info_from_clip_path(vid_path)
+    ret_clip_info = find_clip_info_from_vid_path(vid_path)
     if ret_clip_info.is_err():
         rprint(f"❌ 从路径 {vid_path} 提取 ClipInfo 失败: {ret_clip_info.unwrap_err()}")
         return None

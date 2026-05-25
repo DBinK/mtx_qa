@@ -77,9 +77,18 @@ class ClipInfo(NamedTuple):
     @classmethod
     def from_path(cls, path: str | Path) -> "ClipInfo":
         # 延迟导入以避免循环导入
-        from mtx_qa.custom.robotera.prepare_clip import find_clip_info_from_clip_path
-        return find_clip_info_from_clip_path(path).unwrap_or(cls("", "", 0.0))
+        from mtx_qa.custom.robotera.prepare_clip import find_clip_info_from_vid_path
+        return find_clip_info_from_vid_path(path).unwrap_or(cls("", "", 0.0))
         # return find_clip_info_from_clip_path(path).expect(f"未找到路径为{path}的ClipInfo")
+    
+    
+    @classmethod
+    def from_path_lite(cls, path: str | Path) -> "ClipInfo":
+        # 仅包含路径和视频时长, 其他信息为空
+        from mtx_qa.media.metadata import get_video_duration
+        path = Path(path)
+        duration_sec = get_video_duration(path) or 0.0
+        return cls(path.as_posix(), path.name, duration_sec)
 
 
 @dataclass

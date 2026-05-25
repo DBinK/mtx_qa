@@ -3,7 +3,7 @@
 import cv2
 from rich import print as rprint
 
-from mtx_qa.custom.robotera.prepare_clip import find_clip_info_from_clip_path, from_clip_path_find_meta_path
+from mtx_qa.custom.robotera.prepare_clip import find_clip_info_from_vid_path, from_vid_path_find_meta_path
 from mtx_qa.custom.robotera.structs import ClipInfo
 from mtx_qa.media.metadata import get_video_metadata
 from mtx_qa.media.sample import extract_frames

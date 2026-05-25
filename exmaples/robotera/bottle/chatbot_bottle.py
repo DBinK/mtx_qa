@@ -368,6 +368,7 @@ if __name__ == "__main__":
         per_task_timeout=60,
     )
 
+    results = [r for r in results if r is not None]
     results.sort(key=lambda x: x.get("name", "\uffff"))
 
     # 保存结果到 JSON 文件
