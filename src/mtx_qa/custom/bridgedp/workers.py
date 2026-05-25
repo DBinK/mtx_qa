@@ -42,7 +42,7 @@ class MetaFilter(StageWorker):
                 results=ret_filter.model_dump(),
                 # refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
             )
-            logger.success(f"{task.file_path} meta passed")
+            logger.debug(f"{task.file_path} meta passed")
         else:
             self.manager.update_task(
                 task,

@@ -34,7 +34,8 @@ task_params = {
 # src_dir = "/data/source/yubobang/b7_260420/"
 # src_dir = "/data/source/yubobang/b8_260427/"
 # src_dir = "/data/source/yubobang/b9_260504/"
-src_dir = "/data/source/yubobang/b10_260511/"
+# src_dir = "/data/source/yubobang/b10_260511/"
+src_dir = "/data/source/yubobang/b0_260302/"
 
 paths = find_files(src_dir, suffixes=[".mp4", ".avi", ".mov"])
 

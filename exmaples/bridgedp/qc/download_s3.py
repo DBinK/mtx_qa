@@ -22,10 +22,13 @@ def download_file(download_path: str | Path, s3_path: str | Path, recorder: Reco
 # batch = "b7_260420"
 # batch = "b8_260427"
 # batch = "b9_260504"
-batch = "b10_260511"
+# batch = "b10_260511"
+batch = "b0_260302"
 
 bucket = "synadata-source-wlcb"
 prefix = f"datasets/yubobang/{batch}/"
+
+prefix = "datasets/yubobang.bak/yubobang/"
 
 print(f"从 {prefix} 获取文件列表中, 可能耗时较久, 请稍候")
 

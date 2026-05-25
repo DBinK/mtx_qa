@@ -197,4 +197,4 @@ if __name__ == "__main__":
     # process_tasks(vlm_check, 16, batch_id)
 
     process_tasks_offline(meta_filter, 16, batch_id)
-    process_tasks_offline(vlm_check, 16, batch_id)
+    process_tasks_offline(vlm_check, 36, batch_id)
