@@ -18,7 +18,7 @@ for batch_id in btask_ids:
     summary = tm.get_stage_summary(batch_id)
     rprint(summary)
 
-    export_json(db_path, "data/exports/robotera", batch_id)
+    export_json(db_path, "data/exports/desc", batch_id)
 
 # tasks = tm.query_tasks(btask_ids[0])
 # tm.export_to_db(f"data/db/robotera/{btask_ids[0]}.db", tasks)

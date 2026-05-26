@@ -1,6 +1,7 @@
 from datetime import datetime
 from pathlib import Path
 
+import json_repair
 from nonone import Result, err, ok
 from rich import print as rprint
 import orjson
@@ -59,9 +60,8 @@ class VLMLabel(StageWorker):
             "desc": "",     # 占位，后续填充
             "desc_cn": "",  # 占位，后续填充
         }
-             
+        
         # --- 核心：英文描述 (链式获取 + 解析) ---
-        # res_str = chatbot.chat_with_messages(msgs, json_mode=True)
         res_str = chatbot.chat_with_messages(msgs, json_mode=True)
         if res_str.is_err():
             rprint(f"❌ 获取英文描述失败 ({clip.file_name}): {res_str.unwrap_err()}")
@@ -73,22 +73,24 @@ class VLMLabel(StageWorker):
                 refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
             )
             return err(res_str.unwrap_err())
-        
-        # rprint(res_str.unwrap())
-        
-        res_json= chatbot.json_loads(res_str.unwrap())
-        if res_json.is_err():
-            rprint(f"❌ 获取英文描述失败 ({clip.file_name}): {res_json.unwrap_err()}")
+    
+        # 解析结果到 ClipDesc
+        res_dict= res_str.try_and_then(json_repair.loads)
+        if res_dict.is_err() or not isinstance(res_dict.unwrap(), dict):
+            rprint(f"❌ 获取英文描述失败 ({clip.file_name}): {res_dict.unwrap_err()}")
             self.manager.update_task(
                 task,
                 status=TaskStatus.FAILED,
                 results=result,
-                errors={"msg": res_json.unwrap_err()},
+                errors={"msg": res_dict.unwrap_err()},
                 refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
             )
-            return err(res_json.unwrap_err())
-
-        label_en = ClipDesc.from_json(res_str.unwrap())
+            return err(res_dict.unwrap_err())
+            
+        res_dict_value = res_dict.unwrap()
+        assert isinstance(res_dict_value, dict), f"Expected dict, got {type(res_dict_value)}"
+        label_en = ClipDesc.from_dict(res_dict_value)
+        rprint(label_en)
 
         # --- 旁支：中文翻译 (链式 + 默认值) ---
         label_zh_desc = (

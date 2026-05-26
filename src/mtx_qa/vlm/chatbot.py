@@ -2,6 +2,7 @@ import base64
 import json
 import time
 
+import json_repair
 from rich import print as rprint
 from openai import OpenAI
 
@@ -44,21 +45,21 @@ class ChatBot:
     def extract_json(self, response_text: str) -> Result[str, Exception]:
         """从文本中提取 JSON 内容，返回 Result"""
         try:
-            json.loads(response_text)
-            return ok(response_text)
-        except json.JSONDecodeError:
-            pass
-
-        first, last = response_text.find("{"), response_text.rfind("}")
-        if first != -1 and last != -1:
-            json_str = response_text[first : last + 1]
-            try:
-                json.loads(json_str)
-                return ok(json_str)
-            except json.JSONDecodeError as e:
-                return err(e)
-                
-        return err(ValueError("在文本中未找到有效的 JSON 格式结构"))
+            # 尝试直接解析整个文本
+            parsed = json_repair.repair_json(response_text)
+            return ok(parsed)
+        except Exception as e:
+            # 如果直接解析失败，则尝试提取花括号内的内容
+            first, last = response_text.find("{"), response_text.rfind("}")
+            if first != -1 and last != -1:
+                json_str = response_text[first : last + 1]
+                try:
+                    parsed = json_repair.repair_json(json_str)
+                    return ok(parsed)
+                except Exception as e2:
+                    return err(e2)
+            
+            return err(ValueError(f"在文本中未找到有效的 JSON 格式结构 {e}"))
     
     def json_loads(self, response_text: str) -> Result[dict, Exception]:
         """ 从响应文本中提取 JSON 字符串并加载为字典 """
@@ -238,8 +239,8 @@ class ChatBot:
             
         text, _ = stream_res.unwrap()
 
-        # if json_mode:
-        #     return self.extract_json(text)
+        if json_mode:
+            return self.extract_json(text)
 
         return ok(text)
 
