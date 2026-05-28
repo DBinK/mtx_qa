@@ -4,6 +4,8 @@ import time
 from pathlib import Path
 from collections.abc import Iterable
 
+from rich.progress import track
+
 from nonone import ok, err, Result
 
 from mtx_qa.db.engine import Database
@@ -91,16 +93,24 @@ class TaskManager:
                 stage=TaskStage(list(params.keys())[0]),
                 status=TaskStatus.PENDING,
                 stage_status={stage: TaskStatus.PENDING.value for stage in params.keys()}
-            ) for path, params in zip(file_paths, task_params_list)
+            ) for path, params in track(zip(file_paths, task_params_list), "装填 BatchTask 对象...", total=len(task_params_list))
         ]
 
+        batch_size = 5000
+        total_saved = 0
+        
         with self.db.session() as session:
-            session.add_all(tasks)
-            session.commit()
+            for i in track(range(0, len(tasks), batch_size), "注册中..."):
+                batch_tasks = tasks[i:i + batch_size]
+                session.add_all(batch_tasks)
+                session.commit()
+                total_saved += len(batch_tasks)
+                logger.info(f"已提交 {total_saved}/{len(tasks)} 条记录")
             
         logger.info(f"成功注册批次 {batch_id}, 共包含 {len(tasks)} 个独立参数任务")
         return batch_id
-
+    
+    
     def list_batche_id(self) -> list[int]:
         """ 获取所有批次 ID """
         with self.db.session() as session:

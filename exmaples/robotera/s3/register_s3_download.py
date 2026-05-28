@@ -14,7 +14,7 @@ import json
 # paths = mc.list_files("clips/734233/", Buckets.CLIP)
 # rprint(paths)
 
-csv_path = "tmp/hbf.csv"
+csv_path = "tmp/hba.csv"
 df = pl.read_csv(csv_path)
 
 paths: list[str] = df["clip_uri"].to_list()

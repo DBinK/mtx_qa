@@ -21,9 +21,9 @@ import json
 # rprint(paths[:3])
 
 # 从 csv 读取路径
-csv_path = "tmp/inspection_results_all.csv"
+csv_path = "tmp/hba.csv"
 df = pl.read_csv(csv_path)
-paths = df["raw_video_path"].to_list()
+paths = df["absolute_path"].to_list()
 paths = [Path(path) for path in paths]
 
 rprint(f"从 {csv_path} 找到 {len(paths)} 个视频路径")

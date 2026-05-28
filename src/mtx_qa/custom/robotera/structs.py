@@ -85,9 +85,10 @@ class ClipInfo(NamedTuple):
     @classmethod
     def from_path_lite(cls, path: str | Path) -> "ClipInfo":
         # 仅包含路径和视频时长, 其他信息为空
-        from mtx_qa.media.metadata import get_video_duration
+        # from mtx_qa.media.metadata import get_video_duration
         path = Path(path)
-        duration_sec = get_video_duration(path) or 0.0
+        # duration_sec = get_video_duration(path) or 0.0
+        duration_sec = 0.0
         return cls(path.as_posix(), path.name, duration_sec)
 
 
