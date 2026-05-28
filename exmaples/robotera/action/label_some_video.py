@@ -145,8 +145,8 @@ video_list = df["path"].to_list()
 # 参数配置
 args = [(vid_path, model_id, max_width, translate) for vid_path in video_list]
 
-# ret_list = parallel_map(func=label_desc_and_action, iterable=args, num_workers=96, show_progress=True)
-ret_list = parallel_map(func=label_action_only, iterable=args, num_workers=96, show_progress=True)
+ret_list = parallel_map(func=label_desc_and_action, iterable=args, num_workers=96, show_progress=True)
+# ret_list = parallel_map(func=label_action_only, iterable=args, num_workers=96, show_progress=True)
 
 ret_list.sort(key=lambda x: x.get("name", "\uffff"))  # 按视频 name 排序
 

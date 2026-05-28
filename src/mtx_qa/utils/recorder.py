@@ -154,7 +154,7 @@ class Recorder:
     def __init__(
         self, 
         path: str | Path, 
-        writer: DataWriter,
+        writer: DataWriter = JsonlWriter(),
         auto_backup: bool = True,
         maxsize: int = 0, 
         auto_timestamp: bool = False

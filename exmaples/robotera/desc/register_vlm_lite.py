@@ -1,6 +1,7 @@
 
 from pathlib import Path
 
+import polars as pl
 from rich import print as rprint
 
 from mtx_qa.custom.robotera.prepare_clip import build_lite_clips_from_vid_path_list
@@ -11,12 +12,21 @@ from mtx_qa.vlm.config import ModelID
 
 import json
 
-# 指定输入视频目录 
-input_dir = Path("/home/ubuntu/Synadata_dev/jim/xd/manifest/downloads_0524_二次校验_合格_错误标签")
+# # 从视频目录读取路径
+# input_dir = Path("/home/ubuntu/Synadata_dev/jim/xd/manifest/downloads_0524_二次校验_合格_错误标签")
 
-paths = find_files(input_dir, suffixes=[".mp4", ".avi", ".mov"])
+# paths = find_files(input_dir, suffixes=[".mp4", ".avi", ".mov"])
 
-rprint(f"从 {input_dir.name} 找到 {len(paths)} 个视频路径")
+# rprint(f"从 {input_dir.name} 找到 {len(paths)} 个视频路径")
+# rprint(paths[:3])
+
+# 从 csv 读取路径
+csv_path = "tmp/inspection_results_all.csv"
+df = pl.read_csv(csv_path)
+paths = df["raw_video_path"].to_list()
+paths = [Path(path) for path in paths]
+
+rprint(f"从 {csv_path} 找到 {len(paths)} 个视频路径")
 rprint(paths[:3])
 
 # 组装所有视频片段信息 (无预标注信息, 仅路径和视频时长)

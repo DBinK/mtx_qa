@@ -6,10 +6,12 @@ from rich import print as rprint
 from mtx_qa.custom.robotera.structs import ClipInfo
 from mtx_qa.custom.robotera.prepare_clip import find_clips_from_vid_path_list
 
-df = pl.read_csv("tmp/paths/last_paths.csv")
+df = pl.read_csv("tmp/inspection_results_all.csv")
 
-paths = df["path"].to_list()
-paths = [Path(path) for path in paths]
+paths = df["raw_video_path"].to_list()
+paths = [ Path(path) for path in paths]
+
+print(paths[:3])
 
 clip_info_list = []
 for path in paths:
@@ -20,4 +22,5 @@ for path in paths:
 # clip_info_list = find_clips_from_clip_path_list(paths).unwrap_or([])
 
 df_clip_info = pl.DataFrame(clip_info_list)
-df_clip_info.write_csv("tmp/select/last_info.csv")
+df_clip_info.write_csv("tmp/select/jim_200.csv")
+

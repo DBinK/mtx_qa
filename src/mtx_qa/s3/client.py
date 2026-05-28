@@ -28,6 +28,7 @@ MINIO_CFG = {
 class Buckets(str, Enum):
     SRC = "synadata-source-wlcb"
     OUTPUT = "synadata-output-wlcb"
+    CLIP = "synadata-clip"
 
 
 class MinioClient:
