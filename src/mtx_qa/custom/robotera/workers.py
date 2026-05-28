@@ -19,6 +19,9 @@ from mtx_qa.vlm.chatbot import ChatBot
 from mtx_qa.vlm.config import ModelID, get_config
 
 
+from mtx_qa.s3.client import MinioClient, Buckets
+
+
 class VLMLabel(StageWorker):
     manager: TaskManager
     stage = TaskStage.VLM
@@ -114,3 +117,51 @@ class VLMLabel(StageWorker):
         logger.info(f"{clip.file_name}: '{label_en.task}'")
         return ok(result)
 
+
+class S3Download(StageWorker):
+    
+    manager: TaskManager
+    stage = TaskStage.S3
+    
+    def process(self, task: BatchTask):    
+        try:    
+            result = {}
+            # 读取参数
+            params  = task.task_params[TaskStage.S3]
+
+            # 采样图片
+            download_path = params["file_path"]
+            object_name = params["object_name"]
+            bucket_name = params["bucket_name"]
+            
+            mc = MinioClient()
+            ret = mc.download_file(download_path, object_name, bucket_name)
+            
+            if ret:
+                result = {"success": ret, "path": download_path}
+                self.manager.update_task(
+                    task,
+                    status=TaskStatus.SUCCESS,
+                    results=result,
+                    refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
+                )
+                return ok(result)
+            else:
+                msg = f"{download_path}下载失败"
+                self.manager.update_task(
+                    task,
+                    status=TaskStatus.FAILED,
+                    errors={"msg": msg},
+                    refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
+                )
+                return err(msg)
+            
+        except Exception as e:
+            msg = f"下载失败 {e}"
+            self.manager.update_task(
+                task,
+                status=TaskStatus.FAILED,
+                errors={"msg": msg},
+                refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
+            )
+            return err(msg)
