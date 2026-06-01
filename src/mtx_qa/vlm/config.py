@@ -59,8 +59,9 @@ _configs: dict[ModelID, ModelCfg] = {
     ModelID.V5090: ModelCfg(
         model="qwen3.6-35b",
         system_prompt=" ",  # curl http://117.50.197.222:18434/v1/models | jq
-        api_key="sk-synapath519ext2025",
-        base_url="http://117.50.197.222:18434/v1",
+        api_key="sk-synapath519ext2025", 
+        # base_url="http://117.50.197.222:18434/v1",   # 公网地址
+        base_url="http://10.60.58.167:18434/v1",      # 内网地址
     ),
     ModelID.GO: ModelCfg(
         model="qwen3.6-plus",

@@ -9,7 +9,8 @@ class TaskStage(str, Enum):  # 阶段
     META = "META"  # 元数据检查
     VLM  = "VLM"   # VLM 检测
     MTX  = "MTX"   # MotionX 处理
-    S3 = "S3"
+    S3D = "S3D"      # S3 下载
+    S3U = "S3U"      # S3 上传
 
 class TaskStatus(str, Enum):  # 每个阶段经历的状态
     PENDING = "PENDING"       # 待处理 (刚注册进来的, 等待运行)

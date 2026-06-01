@@ -38,7 +38,7 @@ class Database:
                 ensure_ascii=False,
             ),
             # --- 核心参数调整 ---
-            pool_size=96,              # 依然对齐 64 线程，保证“人手一个”基础连接
+            pool_size=120,              # 依然对齐 64 线程，保证“人手一个”基础连接
             max_overflow=64,           # 从 128 缩减至 32。总连接数 96 足够应对峰值，且不会让 SQLite 负载过重
             pool_timeout=60,           # 等待连接的最长时间，45s 是个比较合理的阈值
             
