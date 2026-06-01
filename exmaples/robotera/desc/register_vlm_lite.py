@@ -53,7 +53,10 @@ rprint(params_list[0])
 
 input("请按回车确认注册到数据库...")
 
-tm = TaskManager()
+
+db_path="data/db/tasks.db"
+tm = TaskManager(db_path)
+
 register_id = tm.register_tasks(
     file_paths=file_paths,
     task_params_list=params_list, 

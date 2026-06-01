@@ -171,6 +171,8 @@ if __name__ == "__main__":
     # db_path="data/db/robotera/0501.db"
     # db_path="data/db/robotera/0502.db"
     # db_path="data/db/robotera/0503.db"
+    # db_path="./data/db/tasks.jim_n13.db"
+    
     tm = TaskManager(db_path, True)
 
     vlm_label = VLMLabel(tm, TaskStage.VLM)
@@ -192,4 +194,4 @@ if __name__ == "__main__":
 
     # process_tasks_online(vlm_label, 96, batch_id)
 
-    process_tasks_offline(vlm_label, 96, batch_id)
+    process_tasks_offline(vlm_label, 150, batch_id)

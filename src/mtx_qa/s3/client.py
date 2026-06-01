@@ -34,6 +34,9 @@ class Buckets(str, Enum):
 class MinioClient:
     """MinIO客户端类，内部共享配置并确保每次调用创建新实例"""
     
+    MB2B = 1024 * 1024
+    B2MB = 1 / MB2B
+    
     def __init__(self, cfg: dict = MINIO_CFG):
         """
         初始化MinIO客户端
@@ -261,17 +264,44 @@ class MinioClient:
         except Exception:
             return False
 
+    def get_file_size(
+        self,
+        object_name: str | Path,
+        bucket_name: Buckets = Buckets.SRC
+    ) -> int | None:
+        """
+        获取MinIO中指定对象的文件大小（字节数）
+        
+        Args:
+            object_name: 对象名称
+            bucket_name: 存储桶名称，默认SRC
+            
+        Returns:
+            文件大小（字节），如果不存在则返回None
+        """
+        client = self._create_client()
+        try:
+            stat = client.stat_object(bucket_name=bucket_name.value, object_name=str(object_name))
+            return stat.size
+        except Exception as e:
+            print(f"获取文件大小失败: {e}")
+            return None
+
 
 if __name__ == "__main__":
     
     s3_dir = "test/vids/"
     
     client = MinioClient()
-    files = client.list_files(s3_dir)
+    files = client.list_files(s3_dir, Buckets.SRC)
     rprint(files)
     
-    url = []
-    for file in files:
-        url.append(client.gen_presigned_url(file))
+    file_mb = client.get_file_size(files[0], Buckets.SRC)
+    if file_mb:
+        rprint(file_mb * client.B2MB)
     
-    rprint(url)
+    # url = []
+    # for file in files:
+    #     url.append(client.gen_presigned_url(file))
+    
+    # rprint(url)

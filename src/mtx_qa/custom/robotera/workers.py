@@ -93,7 +93,7 @@ class VLMLabel(StageWorker):
         res_dict_value = res_dict.unwrap()
         assert isinstance(res_dict_value, dict), f"Expected dict, got {type(res_dict_value)}"
         label_en = ClipDesc.from_dict(res_dict_value)
-        rprint(label_en)
+        # rprint(label_en)
 
         # --- 旁支：中文翻译 (链式 + 默认值) ---
         label_zh_desc = (
