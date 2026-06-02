@@ -133,6 +133,8 @@ if __name__ == "__main__":
     
     summary = summary_a_batch(bucket, batch_prefix, csv_path)
     rprint(summary)
+    rprint(csv_path)
+    
 
     # provider_id = "yubobang"
     # bucket = "synadata-source-wlcb"

@@ -23,7 +23,10 @@ def download_file(download_path: str | Path, s3_path: str | Path, recorder: Reco
 # batch = "b8_260427"
 # batch = "b9_260504"
 # batch = "b10_260511"
-batch = "b0_260302"
+# batch = "b0_260302"
+# batch = "b11_260518"
+# batch = "b12_260525"
+batch = "b13_260601"
 
 bucket = "synadata-source-wlcb"
 prefix = f"datasets/yubobang/{batch}/"
