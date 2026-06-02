@@ -24,11 +24,16 @@ def process_tasks_offline(worker: StageWorker, max_workers=5, batch_id=None, sto
     logger.info(f"启动任务处理线程, 批次ID: {batch_id}")
 
     start = time.time()  # 开始时间
-
-    totol_tasks_num = len(tm.query_tasks(batch_id))
-    # done_tasks_num = len(tm.query_done_tasks(TaskStage.VLM, batch_id))
-
+    
+    with Timer(text="查询总任务数量用时: {:0.2f} sec", logger=cprint):
+        # totol_tasks_num  = tm.count_tasks(batch_id)
+        # totol_tasks_num = len(tm.query_tasks(batch_id))
+        totol_tasks_num = 389060
+        print(f"任务总量: {totol_tasks_num}")
+        
     submited_task_ids = set()  # 已提交任务集合, 临时用这个防止重复提交
+    
+    # breakpoint()
 
     while True: 
 
@@ -53,7 +58,6 @@ def process_tasks_offline(worker: StageWorker, max_workers=5, batch_id=None, sto
             waiting_tasks = [task for task in waiting_tasks if tm.is_runable_tasks(task, worker.stage)]
             rprint(f"筛选出可执行任务 - {len(waiting_tasks)}")
 
-
         # 检查
         if not waiting_tasks:
             if stop_when_done:
@@ -66,6 +70,8 @@ def process_tasks_offline(worker: StageWorker, max_workers=5, batch_id=None, sto
             print(f"{datetime.now()} 处理完成, 等待补充任务... ")
             continue
 
+        # breakpoint()
+        
         # 组装任务参数
         args = []
         for task in waiting_tasks:
@@ -98,15 +104,17 @@ def safe_run(task: BatchTask, worker: StageWorker):
 
 if __name__ == "__main__":
     # 初始化全局对象
-    db_path="data/db/tasks.db"
+    # db_path="data/db/tasks.db"
     # db_path="data/db/robotera/0417-0426.db"
     # db_path="data/db/robotera/0501.db"
     # db_path="data/db/robotera/0502.db"
     # db_path="data/db/robotera/0503.db"
     # db_path="./data/db/tasks.jim_n13.db"
     
-    # tm = TaskManager(db_path, False)
-    tm = TaskManager(db_path, True)
+    db_path="/data/clk/mtx_db/tasks.db"
+    
+    tm = TaskManager(db_path, False)
+    # tm = TaskManager(db_path, True)
 
     vlm_label = VLMLabel(tm, TaskStage.VLM)
 
@@ -115,7 +123,7 @@ if __name__ == "__main__":
     # batch_id = 1778141137
 
     
-    with Timer(text="查询可执行任务用时: {:0.2f} sec", logger=cprint):
+    with Timer(text="恢复任务用时: {:0.2f} sec", logger=cprint):
         tm.resume_batch(
             batch_id=batch_id,    # 批次ID
             resume_failed=True,   # 重新处理失败的
@@ -126,6 +134,6 @@ if __name__ == "__main__":
     # task = tasks[0]
     # rprint(task)
 
-    process_tasks_offline(vlm_label, 120, batch_id)
+    process_tasks_offline(vlm_label, 120, batch_id, False)
     
     

@@ -1,3 +1,4 @@
+from calendar import c
 import json
 import threading
 import time
@@ -17,115 +18,157 @@ from mtx_qa.utils.log import logger
 
 
 class TaskManager:
-    def __init__(self, db_path: str | Path = "./data/db/tasks.db", auto_backup=True, batch_threshold: int = 50, batch_interval: float = 1.0) -> None:
+    def __init__(self, db_path: str | Path = "./data/db/tasks.db", auto_backup: bool = True, batch_threshold: int = 50, batch_interval: float = 1.0) -> None:
         """初始化 TaskManager，持有 Database 实例以支持并发 Session"""
-        self.db = Database(db_path, auto_backup)
+        self.db = Database(Path(db_path), auto_backup)
         
         # 批量写入配置
         self.batch_threshold = batch_threshold  # 积压任务数量阈值
         self.batch_interval = batch_interval    # 最大提交间隔（秒）
         
-        # 写队列和消费者线程
-        self.write_queue: Queue = Queue()
+        # 优化：队列里只存纯数据字典，不存 ORM 对象
+        self.write_queue: Queue[dict] = Queue()
         self._stop_event = threading.Event()
+        
+        self._last_commit_time = time.time()
         self._consumer_thread = threading.Thread(target=self._batch_commit_consumer, daemon=True)
         self._consumer_thread.start()
         
-        self._last_commit_time = time.time()
-        self._pending_tasks: list[tuple[BatchTask, dict]] = []
-        self._lock = threading.Lock()
-        
         logger.info(f"TaskManager 初始化完成，批量写入配置: 阈值={batch_threshold}, 间隔={batch_interval}s")
 
-    def _batch_commit_consumer(self):
+    def _batch_commit_consumer(self) -> None:
         """批量提交消费者线程"""
-        while not self._stop_event.is_set():
+        pending_updates: list[dict] = []
+        
+        while not self._stop_event.is_set() or not self.write_queue.empty():
             try:
-                # 等待队列中的任务，超时用于检查时间间隔
-                task_data = self.write_queue.get(timeout=0.1)
+                # 阻塞从队列拿数据，最多等 0.1 秒
+                try:
+                    update_data = self.write_queue.get(timeout=0.1)
+                    pending_updates.append(update_data)
+                    self.write_queue.task_done()
+                except Empty:
+                    pass
                 
-                with self._lock:
-                    self._pending_tasks.append(task_data)
-                
-                # 检查是否达到批量提交条件
-                should_commit = False
-                with self._lock:
-                    if len(self._pending_tasks) >= self.batch_threshold:
-                        should_commit = True
-                    elif time.time() - self._last_commit_time >= self.batch_interval and len(self._pending_tasks) > 0:
-                        should_commit = True
-                
-                if should_commit:
-                    self._execute_batch_commit()
-                    
-            except Empty:
-                # 队列为空，检查是否需要提交
-                with self._lock:
-                    if len(self._pending_tasks) > 0 and time.time() - self._last_commit_time >= self.batch_interval:
-                        self._execute_batch_commit()
+                # 触发提交的两个条件：数量够了，或者时间到了
+                time_passed = time.time() - self._last_commit_time
+                if pending_updates:
+                    if len(pending_updates) >= self.batch_threshold or time_passed >= self.batch_interval:
+                        self._execute_batch_commit(pending_updates)
+                        pending_updates.clear()
+                        self._last_commit_time = time.time()
                         
             except KeyboardInterrupt:
                 logger.warning("检测到手动终止信号, 安全释放资源")
-                self._execute_batch_commit()
+                if pending_updates:
+                    self._execute_batch_commit(pending_updates)
                 self.shutdown()
-                
+                break
             except Exception as e:
                 logger.error(f"批量提交消费者异常: {e}")
                 
-        
-        # 线程退出前提交剩余任务
-        self._execute_batch_commit()
+        # 线程退出前，最后清空一次残留
+        if pending_updates:
+            self._execute_batch_commit(pending_updates)
         logger.info("批量提交消费者线程已停止")
 
-    def _execute_batch_commit(self):
-        """执行批量提交"""
-        with self._lock:
-            if not self._pending_tasks:
-                return
-            
-            tasks_to_commit = self._pending_tasks.copy()
-            self._pending_tasks.clear()
-            self._last_commit_time = time.time()
+    def _execute_batch_commit(self, updates_to_commit: list[dict]) -> None:
+        """执行批量提交：在独立的消费线程 session 中统一获取并更新，完美规避跨线程锁冲突"""
+        if not updates_to_commit:
+            return
         
         try:
             with self.db.session() as session:
-                for task, update_info in tasks_to_commit:
-                    session.add(task)
+                for info in updates_to_commit:
+                    task_id = info["task_id"]
                     
-                    # 应用状态转换
-                    if update_info.get('status') is not None:
-                        if update_info.get('unsafe', False):
-                            fsm.unsafe_trans(task, update_info['status'])
+                    # 关键：从当前线程的独立 session 里捞出最新的 task 对象
+                    task = session.get(BatchTask, task_id)
+                    if not task:
+                        logger.warning(f"异步更新失败：任务 ID {task_id} 在数据库中不存在")
+                        continue
+                    
+                    # 1. 优先应用阶段更新
+                    if info.get('stage') is not None:
+                        task.stage = info['stage']
+                    
+                    # 2. 应用状态转换
+                    if info.get('status') is not None:
+                        if info.get('unsafe', False):
+                            fsm.unsafe_trans(task, info['status'])
                         else:
-                            fsm.trans(task, update_info['status'])
+                            fsm.trans(task, info['status'])
                     
-                    # 应用阶段更新
-                    if update_info.get('stage') is not None:
-                        task.stage = update_info['stage']
-                    
-                    # 应用结果更新
-                    if update_info.get('results') is not None:
-                        new_results = dict(task.results)
-                        new_results.update({task.stage: update_info['results']})
+                    # 3. 应用结果更新（完美触发 SQLModel JSON 变更检测）
+                    if info.get('results') is not None:
+                        new_results = dict(task.results or {})
+                        new_results.update({task.stage.value: info['results']})
                         task.results = new_results
                     
-                    # 应用错误更新
-                    if update_info.get('errors') is not None:
-                        new_errors = dict(task.errors)
-                        new_errors.update({task.stage: update_info['errors']})
+                    # 4. 应用错误更新
+                    if info.get('errors') is not None:
+                        new_errors = dict(task.errors or {})
+                        new_errors.update({task.stage.value: info['errors']})
                         task.errors = new_errors
-                
+                        
                 session.commit()
-            
-            logger.debug(f"批量提交完成: {len(tasks_to_commit)} 个任务")
+            logger.debug(f"批量异步提交完成: 成功更新 {len(updates_to_commit)} 个任务")
             
         except Exception as e:
-            logger.error(f"批量提交失败: {e}")
-            # 失败的任务重新入队
-            with self._lock:
-                self._pending_tasks.extend(tasks_to_commit)
+            logger.error(f"批量持久化提交失败: {e}")
+            # 如果遇到严重的硬件/网络盘掉线，将数据吐回队列稍后重试
+            for info in updates_to_commit:
+                self.write_queue.put(info)
 
-    def shutdown(self):
+    def trans_status(self, task: BatchTask, status: TaskStatus, persist: bool = True) -> None:
+        """执行状态转换（改写为异步内存解耦版本）"""
+        # 1. 内存中先行修改，保障上层调用链后续逻辑读取状态一致
+        fsm.trans(task, status)
+        
+        # 2. 扔入纯数据结构到写队列
+        self.write_queue.put({
+            'task_id': task.task_id,
+            'status': status,
+            'unsafe': False,
+        })
+
+    def update_task(
+        self,
+        task: BatchTask,
+        status: TaskStatus | None = None,
+        stage: TaskStage | None = None,
+        *,
+        results: dict | None = None,
+        errors: dict | None = None,
+        persist: bool = True,  # 无用参数, 保留向前兼容
+        unsafe: bool = False,
+        refresh: bool = True,  # 无用参数, 保留向前兼容
+    ) -> None:
+        """更新任务状态并提交到批量写入队列（纯数据异步解耦版本）"""
+        # 1. 内存无感同步修改
+        if stage is not None:
+            task.stage = stage
+        if status is not None:
+            if unsafe:
+                fsm.unsafe_trans(task, status)
+            else:
+                fsm.trans(task, status)
+        if results is not None:
+            task.results[task.stage.value] = results
+        if errors is not None:
+            task.errors[task.stage.value] = errors
+
+        # 2. 扔入队列，瞬间返回
+        self.write_queue.put({
+            'task_id': task.task_id,
+            'status': status,
+            'stage': stage,
+            'results': results,
+            'errors': errors,
+            'unsafe': unsafe,
+        })
+
+    def shutdown(self) -> None:
         """关闭 TaskManager，停止消费者线程"""
         self._stop_event.set()
         if self._consumer_thread.is_alive():
@@ -302,14 +345,23 @@ class TaskManager:
     ) -> int:
         """
         统计满足条件的任务数量。
-        - 必须指定 stage（用于查询 stage_status 中的阶段）
-        - 若 stage 为 None，表示查询该阶段所有任务（只要 stage_status 包含该阶段）
+        - 若 stage 为 None 且 status 为 None，直接查询批次总任务数
+        - 若 stage 为 None 但 status 非空，则抛出异常
+        - 若 stage 非空，表示查询该阶段所有任务（只要 stage_status 包含该阶段）
         - 若 status 非空，则要求该阶段的状态属于给定集合
         """
-        if stage is None:
-            raise ValueError("必须指定 stage 以查询 stage_status")
-
         with self.db.session() as session:
+            # 如果 stage 和 status 都为 None，直接查询总量
+            if stage is None and status is None:
+                statement = select(func.count()).select_from(BatchTask)
+                if batch_id is not None:
+                    statement = statement.where(BatchTask.batch_id == batch_id)
+                return session.exec(statement).one()
+            
+            # 如果 stage 为 None 但 status 非空，抛出异常
+            if stage is None:
+                raise ValueError("必须指定 stage 以查询 stage_status")
+
             statement = select(BatchTask)
             if batch_id is not None:
                 statement = statement.where(BatchTask.batch_id == batch_id)
@@ -485,46 +537,6 @@ class TaskManager:
             batch_id=batch_id,
             limit=limit,
         )
-
-    def trans_status(self, task: BatchTask, status: TaskStatus, persist: bool = True):
-        """
-        执行状态转换。如果 persist 为 True，则立即启动独立事务持久化。
-        """
-        # with self.db.session() as session:
-        #     fsm.trans(task, status)
-        #     if persist:
-        #         session.commit()
-        #         session.refresh(task)
-
-        update_info = {
-            'status': status,
-            'unsafe': False,
-        }
-        self.write_queue.put((task, update_info))
-
-    def update_task(
-        self,
-        task: BatchTask,
-        status: TaskStatus | None = None,
-        stage: TaskStage | None = None,
-        *,
-        results: dict | None = None,
-        errors: dict | None = None,
-        persist: bool = True,
-        unsafe: bool = False,
-        refresh: bool = True,
-    ):
-        """
-        更新任务状态并提交到批量写入队列
-        """
-        update_info = {
-            'status': status,
-            'stage': stage,
-            'results': results,
-            'errors': errors,
-            'unsafe': unsafe,
-        }
-        self.write_queue.put((task, update_info))
 
     def update_task_raw(
         self,
@@ -706,3 +718,18 @@ class TaskManager:
             self.export_to_db(new_db_path, tasks)
 
         logger.info(f"成功将 {len(btask_ids)} 个批次保存到 {output_dir}")
+        
+
+if __name__ == "__main__":
+    
+    from codetiming import Timer
+    
+    db_path = "/data/clk/tasks.jim_200.db"
+    # db_path = "data/db/desc/tasks.jim_200.db"
+    tm = TaskManager(db_path, False)
+    
+    tm.db.engine.echo = True  # 开启SQL日志
+    
+    with Timer(text="查询总任务数量用时: {:0.2f} sec"):
+        total = tm.count_tasks()
+        print(total)
