@@ -288,30 +288,35 @@ class TaskManager:
         self,
         require: dict[TaskStage, set[TaskStatus]],
         batch_id: int | None = None,
+        limit: int | None = None,
     ) -> list[BatchTask]:
-            """
-            查询运行记录中的阶段和状态
-            """
-            with self.db.session() as session:
-                statement = select(BatchTask)
-                if batch_id is not None:
-                    statement = statement.where(BatchTask.batch_id == batch_id)
+        """
+        查询满足阶段状态条件的任务列表，默认按 task_id 升序排列
+        """
+        with self.db.session() as session:  #  按 task_id 升序
+            statement = select(BatchTask).order_by(col(BatchTask.task_id))
+            if batch_id is not None:
+                statement = statement.where(BatchTask.batch_id == batch_id)
 
-                for stage, statuses in require.items():
-                    # 使用 op("->>") 处理 SQLite 中的 JSON 路径查询
-                    statement = statement.where(
-                        col(BatchTask.stage_status)
-                        .op("->>")(stage.value)
-                        .in_([s.value for s in statuses])
-                    )
-                
-                return list(session.exec(statement).all())
+            for stage, statuses in require.items():
+                # 使用 op("->>") 处理 SQLite 中的 JSON 路径查询
+                statement = statement.where(
+                    col(BatchTask.stage_status)
+                    .op("->>")(stage.value)
+                    .in_([s.value for s in statuses])
+                )
+
+            if limit is not None:
+                statement = statement.limit(limit)
+
+            return list(session.exec(statement).all())
 
     def query_waiting_tasks(
         self,
         cur_stage: TaskStage,
         prev_stage: TaskStage | None = None,
         batch_id: int | None = None,
+        limit: int | None = None,
     ) -> list[BatchTask]:
         """
         查询可运行的任务
@@ -329,12 +334,14 @@ class TaskManager:
         return self.query_stage_status(
             require=require,
             batch_id=batch_id,
+            limit=limit,
         )
     
     def query_working_tasks(
         self,
         cur_stage: TaskStage,
         batch_id: int | None = None,
+        limit: int | None = None,
     ) -> list[BatchTask]:
         """
         查询正在处理的任务
@@ -346,12 +353,14 @@ class TaskManager:
         return self.query_stage_status(
             require=require,
             batch_id=batch_id,
+            limit=limit,
         )
 
     def query_done_tasks(
         self,
         cur_stage: TaskStage,
         batch_id: int | None = None,
+        limit: int | None = None,
     ) -> list[BatchTask]:
         """
         查询已完成的任务
@@ -363,6 +372,7 @@ class TaskManager:
         return self.query_stage_status(
             require=require,
             batch_id=batch_id,
+            limit=limit,
         )
 
     def trans_status(self, task: BatchTask, status: TaskStatus, persist: bool = True):

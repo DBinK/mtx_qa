@@ -35,19 +35,24 @@ def process_tasks_offline(worker: StageWorker, max_workers=5, batch_id=None, sto
         time.sleep(1)
         
         # 生产：查询可执行任务
-        with Timer(text=f"bid: {batch_id} - 查询可执行任务用时: {{:0.2f}} sec", logger=cprint):
+        with Timer(text="查询可执行任务用时: {:0.2f} sec", logger=cprint):
             waiting_tasks = tm.query_waiting_tasks(
                 cur_stage=worker.stage,
                 batch_id=batch_id,
+                limit=max_workers+3,  # 限制查询的任务数量, 比 max_workers 大一点点即可
             )
+            rprint(f"查询可执行任务 - {len(waiting_tasks)}")
 
 
-        with Timer(text=f"bid: {batch_id} - 筛选掉已提交 & 筛选出可执行 用时: {{:0.2f}} sec", logger=cprint):
+        with Timer(text="筛选掉已提交 & 筛选出可执行 用时: {:0.2f} sec", logger=cprint):
             # 筛选已提交任务
             waiting_tasks = [task for task in waiting_tasks if task.task_id not in submited_task_ids]
-
+            rprint(f"筛选掉已提交任务 - {len(waiting_tasks)}")
+            
             # 筛选可执行任务
             waiting_tasks = [task for task in waiting_tasks if tm.is_runable_tasks(task, worker.stage)]
+            rprint(f"筛选出可执行任务 - {len(waiting_tasks)}")
+
 
         # 检查
         if not waiting_tasks:
@@ -66,8 +71,9 @@ def process_tasks_offline(worker: StageWorker, max_workers=5, batch_id=None, sto
         for task in waiting_tasks:
             submited_task_ids.add(task.task_id)
             args.append((task, worker))
-
-        with Timer(text=f"bid: {batch_id} - 处理完一小批次 用时: {{:0.2f}} sec", logger=cprint):
+        rprint(f"提交 {len(args)} 个任务到并发器")
+        
+        with Timer(text="处理完一小批次 用时: {:0.2f} sec", logger=cprint):
             parallel_map(
                 safe_run,
                 args,

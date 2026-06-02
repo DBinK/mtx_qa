@@ -28,7 +28,7 @@ batch = "b0_260302"
 bucket = "synadata-source-wlcb"
 prefix = f"datasets/yubobang/{batch}/"
 
-prefix = "datasets/yubobang.bak/yubobang/"
+# prefix = "datasets/yubobang.bak/yubobang/"
 
 print(f"从 {prefix} 获取文件列表中, 可能耗时较久, 请稍候")
 

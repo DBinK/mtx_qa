@@ -35,6 +35,7 @@ def process_tasks_online(worker: StageWorker, max_workers=5, batch_id=None, stop
             waiting_tasks = tm.query_waiting_tasks(
                 cur_stage=worker.stage,
                 batch_id=batch_id,
+                limit=max_workers+3,  # 限制查询的任务数量, 比 max_workers 大一点点即可
             )
   
             if not waiting_tasks:
