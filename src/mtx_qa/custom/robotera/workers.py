@@ -14,16 +14,19 @@ from mtx_qa.db.manager import TaskManager
 from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
 from mtx_qa.db.worker import StageWorker
 from mtx_qa.media.sample import extract_frames
-from mtx_qa.utils.log import logger
+# from mtx_qa.utils.log import logger
 from mtx_qa.vlm.b64 import cv2_list_to_base64
 from mtx_qa.vlm.chatbot import ChatBot
 from mtx_qa.vlm.config import ModelID, get_config
 
 
+from mtx_qa.utils.rlog import logger
+
+
 from mtx_qa.s3.client import MinioClient, Buckets
 
 con = Console()
-cprint = con.print
+rlog = con.log
 
 class VLMLabel(StageWorker):
     manager: TaskManager
@@ -71,8 +74,8 @@ class VLMLabel(StageWorker):
         
         # --- 核心：英文描述 (链式获取 + 解析) ---
         
-        with Timer(text=f"VLM回复用时: {{:0.2f}} sec - {Path(task.file_path).name}", logger=cprint):
-            res_str = chatbot.chat_with_messages(msgs, json_mode=True)
+        # with Timer(text=f"VLM回复用时: {{:0.2f}} sec - {Path(task.file_path).name}", logger=rlog):
+        res_str = chatbot.chat_with_messages(msgs, json_mode=True)
         
         if res_str.is_err():
             rprint(f"❌ 获取英文描述失败 ({clip.file_name}): {res_str.unwrap_err()}")
@@ -117,15 +120,17 @@ class VLMLabel(StageWorker):
             "task": label_en.task,
         })
 
-        with Timer(text=f"更新到数据库用时: {{:0.2f}} sec - {Path(task.file_path).name}", logger=cprint):
-            self.manager.update_task(
-                task,
-                status=TaskStatus.SUCCESS,
-                results=result,
-                refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
-            )
-        # logger.info(f"{clip.file_name}: '{label_en.task}'")
-        cprint(f"{clip.file_name}: '{label_en.task}'")
+        # with Timer(text=f"更新到数据库用时: {{:0.2f}} sec - {Path(task.file_path).name}", logger=cprint):
+        self.manager.update_task(
+            task,
+            status=TaskStatus.SUCCESS,
+            results=result,
+            refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
+        )
+        
+        logger.info(f"{clip.file_name}: '{label_en.task}'")
+        # rlog(f"{clip.file_name}: '{label_en.task}'")
+        
         return ok(result)
 
 
