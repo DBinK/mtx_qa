@@ -123,8 +123,8 @@ if __name__ == "__main__":
     # batch_id = "b9_260504"
     # batch_id = "b10_260511"
     # batch_id = "b11_260518"
-    batch_id = "b12_260525"
-    # batch_id = "b13_260601"
+    # batch_id = "b12_260525"
+    batch_id = "b13_260601"
 
     bucket = "synadata-source-wlcb"
     batch_prefix = f"datasets/yubobang/{batch_id}/"

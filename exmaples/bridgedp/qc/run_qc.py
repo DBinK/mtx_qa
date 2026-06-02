@@ -26,25 +26,32 @@ def process_tasks_offline(worker: StageWorker, max_workers=5, batch_id=None, sto
     logger.info(f"启动任务处理线程, 批次ID: {batch_id}")
 
     start = time.time()  # 开始时间
+    submited_task_ids = set()  # 已提交任务集合, 临时用这个防止重复提交
     
     with Timer(text="查询总任务数量用时: {:0.2f} sec", logger=cprint):
         totol_tasks_num  = tm.count_tasks(batch_id)
         print(f"任务总量: {totol_tasks_num}")
         
-    submited_task_ids = set()  # 已提交任务集合, 临时用这个防止重复提交
-    
+    # 检测第一任务是否拥有上一阶段
+    ret = tm.get_a_task_by_batch_id(batch_id)
+    if ret.is_err():
+        logger.error(ret.unwrap_err())
+        return
+    prev_stage = tm.get_prev_stage(ret.unwrap(), worker.stage)
+        
     # breakpoint()
 
     while True: 
 
-        time.sleep(1)
+        time.sleep(0.5)
         
         # 生产：查询可执行任务
         with Timer(text="查询可执行任务用时: {:0.2f} sec", logger=cprint):
             waiting_tasks = tm.query_waiting_tasks(
                 cur_stage=worker.stage,
+                prev_stage=prev_stage,
                 batch_id=batch_id,
-                # limit=max_workers+3,  # 限制查询的任务数量, 比 max_workers 大一点点即可
+                limit=500,  # 限制查询的任务数量, 比 max_workers 大一点点即可
             )
             rprint(f"查询可执行任务 - {len(waiting_tasks)}")
 
@@ -87,6 +94,8 @@ def process_tasks_offline(worker: StageWorker, max_workers=5, batch_id=None, sto
                 use_process=False,
                 show_progress=True,
             )
+        
+        submited_task_ids = set()  # 清空
             
 def safe_run(task: BatchTask, worker: StageWorker):
     """包裹一层用于捕获线程内的异常"""
@@ -133,4 +142,4 @@ if __name__ == "__main__":
     # process_tasks(vlm_check, 16, batch_id)
 
     # process_tasks_offline(meta_filter, 16, batch_id)
-    process_tasks_offline(vlm_check, 36, batch_id)
+    process_tasks_offline(vlm_check, 64, batch_id)

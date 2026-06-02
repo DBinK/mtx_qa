@@ -284,13 +284,16 @@ class TaskManager:
             task = session.exec(statement).first()
             return ok(task) if task else err("任务不存在")
     
-    def get_a_task_by_batch_id(self, batch_id: int) -> Result[BatchTask, str]:
-        """ 通过 batch_id 获取第一个任务 """
+    def get_a_task_by_batch_id(self, batch_id: int | None) -> Result[BatchTask, str]:
+        """ 通过 batch_id 获取第一个任务；若 batch_id 为 None，则按 task_id 排序返回第一个可用任务 """
         with self.db.session() as session:
-            statement = select(BatchTask).where(BatchTask.batch_id == batch_id).limit(1)
+            if batch_id is None:
+                statement = select(BatchTask).order_by(desc(BatchTask.task_id)).limit(1)
+            else:
+                statement = select(BatchTask).where(BatchTask.batch_id == batch_id).limit(1)
             task = session.exec(statement).first()
             return ok(task) if task else err("任务不存在")
-
+        
     def reset_a_task(self, task: BatchTask, stage: TaskStage| None = None):
         """重置任务状态"""
         task.updated_at = datetime.now()
@@ -314,7 +317,13 @@ class TaskManager:
             task.results.pop(stage, None) 
             task.errors.pop(stage, None) 
             self.update_task(task, unsafe=True)
-
+            
+    def get_prev_stage(self, task: BatchTask, stage: TaskStage) -> TaskStage | None:
+        """获取指定 stage 的前一阶段，若已是第一阶段则返回 None"""
+        task_stages = list(task.task_params.keys())
+        idx = task_stages.index(stage) if stage in task_stages else -1
+        return TaskStage(task_stages[idx - 1]) if idx > 0 else None
+    
     def is_runable_tasks(self, task: BatchTask, stage: TaskStage):
         """检查任务在某一阶段是否可运行"""
         
