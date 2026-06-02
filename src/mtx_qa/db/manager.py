@@ -192,7 +192,7 @@ class TaskManager:
         """
         统计满足条件的任务数量。
         - 必须指定 stage（用于查询 stage_status 中的阶段）
-        - 若 status 为 None，表示查询该阶段所有任务（只要 stage_status 包含该阶段）
+        - 若 stage 为 None，表示查询该阶段所有任务（只要 stage_status 包含该阶段）
         - 若 status 非空，则要求该阶段的状态属于给定集合
         """
         if stage is None:

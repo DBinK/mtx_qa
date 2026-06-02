@@ -44,13 +44,13 @@ class VLMLabel(StageWorker):
         assert num_frames or interval_sec, "num_frames interval_sec 必须指定一个参数"
         assert not (num_frames and interval_sec), "num_frames interval_sec 不能同时指定"   
 
-        with Timer(text=f"S3下载+视频抽帧用时: {{:0.2f}} sec - {vid_path.name}"):
-            img_cv2_list = extract_frames(
-                vid_path,
-                max_width=max_width,
-                num_frames=num_frames,
-                interval_sec=interval_sec,
-            )
+        # with Timer(text=f"S3下载+视频抽帧用时: {{:0.2f}} sec - {vid_path.name}"):
+        img_cv2_list = extract_frames(
+            vid_path,
+            max_width=max_width,
+            num_frames=num_frames,
+            interval_sec=interval_sec,
+        )
             
         img_b64_list = cv2_list_to_base64(img_cv2_list)
         msgs = build_messages(clip.info, img_b64_list)
