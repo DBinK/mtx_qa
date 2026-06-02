@@ -121,7 +121,10 @@ if __name__ == "__main__":
     # batch_id = "b7_260420"
     # batch_id = "b8_260427"
     # batch_id = "b9_260504"
-    batch_id = "b10_260511"
+    # batch_id = "b10_260511"
+    # batch_id = "b11_260518"
+    batch_id = "b12_260525"
+    # batch_id = "b13_260601"
 
     bucket = "synadata-source-wlcb"
     batch_prefix = f"datasets/yubobang/{batch_id}/"
@@ -131,11 +134,11 @@ if __name__ == "__main__":
     summary = summary_a_batch(bucket, batch_prefix, csv_path)
     rprint(summary)
 
-    provider_id = "yubobang"
-    bucket = "synadata-source-wlcb"
-    provider_prefix = f"datasets/{provider_id}"
-    csv_path = f"data/summary/{provider_id}_summary.csv"
-    # csv_path = None
+    # provider_id = "yubobang"
+    # bucket = "synadata-source-wlcb"
+    # provider_prefix = f"datasets/{provider_id}"
+    # csv_path = f"data/summary/{provider_id}_summary.csv"
+    # # csv_path = None
     
-    provider_summary = summary_all_batches(bucket, provider_prefix, csv_path)
-    rprint(provider_summary)
+    # provider_summary = summary_all_batches(bucket, provider_prefix, csv_path)
+    # rprint(provider_summary)

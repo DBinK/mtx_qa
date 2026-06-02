@@ -7,7 +7,7 @@ import polars as pl
 import json
 
 
-def export_task_to_dict(task: BatchTask) -> dict:
+def export_qc_to_dict(task: BatchTask) -> dict:
     META_ret = task.results.get(TaskStage.META, {})
     VLM_ret = task.results.get(TaskStage.VLM, {})
     
@@ -54,7 +54,7 @@ def export_tasks(
     print(f"Exporting batch: {batch_id}")
 
     tasks = tm.query_tasks(batch_id=batch_id)
-    tasks_list = [export_task_to_dict(task) for task in tasks]
+    tasks_list = [export_qc_to_dict(task) for task in tasks]
     
     return tasks_list
         

@@ -10,7 +10,8 @@ from mtx_qa.db.schema import BatchTask, TaskStage, TaskStatus
 from mtx_qa.db.worker import StageWorker
 from mtx_qa.media.metadata import FilterRules, video_filter
 from mtx_qa.media.sample import extract_frames
-from mtx_qa.utils.log import logger
+# from mtx_qa.utils.log import logger
+from mtx_qa.utils.rlog import logger
 from mtx_qa.vlm.b64 import cv2_list_to_base64
 from mtx_qa.vlm.chatbot import ChatBot
 from mtx_qa.vlm.config import get_config
@@ -124,7 +125,8 @@ class VLMCheck(StageWorker):
             stage=TaskStage.VLM,
             results=results_dict,
         )
-        logger.info(f"VLM结果: {vid_path.name} {check_result.comment}")
+        comment = check_result.comment[:10] if check_result.comment else None
+        logger.info(f"VLM结果: {vid_path.name} {comment}")
 
 
 

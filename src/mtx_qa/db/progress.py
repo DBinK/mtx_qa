@@ -13,7 +13,8 @@ from rich.progress import (
 )
 
 from mtx_qa.db.manager import TaskManager
-from mtx_qa.db.schema import TaskStage
+from mtx_qa.db.schema import TaskStage, TaskStatus
+from mtx_qa.db.fsm import TaskStateMachine as fsm
 
 
 @dataclass
@@ -36,7 +37,8 @@ class ProgressView:
             config.batch_id = self.tm.get_last_batch_id()
 
     def run(self) -> None:
-        total_tasks = len(self.tm.query_tasks(self.config.batch_id))
+        # total_tasks = len(self.tm.query_tasks(self.config.batch_id))
+        total_tasks  = self.tm.count_tasks(self.config.batch_id)
 
         stage_progress_map: dict[TaskStage, TaskID] = {}  # 创建进度条ID映射
         stage_task_done: dict[TaskStage, int] = {}        # 创建已完成任务数映射
@@ -53,7 +55,8 @@ class ProgressView:
         ) as progress:
 
             # 获取任务总数 (各阶段相同)
-            tasks_total = len(self.tm.query_tasks(self.config.batch_id))
+            # tasks_total = len(self.tm.query_tasks(self.config.batch_id))
+            tasks_total  = self.tm.count_tasks(self.config.batch_id)
 
             # 创建每个阶段的进度条
             for stage in self.config.stages:
@@ -62,7 +65,8 @@ class ProgressView:
 
             while True:
                 for stage in self.config.stages:
-                    done = len(self.tm.query_done_tasks(stage, self.config.batch_id))
+                    # done = len(self.tm.query_done_tasks(stage, self.config.batch_id))
+                    done = self.tm.count_tasks(self.config.batch_id, {stage}, fsm.DONE)
                     progress.update(stage_progress_map[stage], completed=done)
                     stage_task_done[stage] = done
                 
