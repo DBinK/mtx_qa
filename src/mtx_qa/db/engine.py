@@ -56,6 +56,8 @@ class Database:
         bak_dir.mkdir(parents=True, exist_ok=True)
         bak_name = f"{db_path.name}_{time.strftime('%m%d_%H%M%S')}.db"
         shutil.copy(db_path, bak_dir / bak_name)
+        
+        print(f"数据库已自动备份到 {bak_dir / bak_name}")
 
     def init_db(self) -> None:
         """初始化数据库与 WAL 模式"""

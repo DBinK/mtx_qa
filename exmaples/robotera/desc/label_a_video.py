@@ -83,13 +83,33 @@ if __name__ == "__main__":
 
     if not p.exists():
         rprint(f"File not found: {p}")
-    else:
-        clip_obj = ClipInfo(
-            path=p.as_posix(),
-            file_name=p.name,
-            duration_sec=get_video_duration(p) or 0.0,
-        )
+        exit()
+    
+    
+    clip_obj = ClipInfo(
+        path=p.as_posix(),
+        file_name=p.name,
+        duration_sec=get_video_duration(p) or 0.0,
+    )
 
-        with Timer(name="total", text="[总任务耗时]: {:.2f}s"):
-            final_res = process_single_video(clip_obj)
-            rprint(final_res)
+    with Timer(name="total", text="[总任务耗时]: {:.2f}s"):
+        final_res = process_single_video(clip_obj)
+        rprint(final_res)
+
+
+
+    from mtx_qa.utils.parallel import parallel_map
+    
+    args = [(clip_obj, ModelID.V5090)] * 999
+        
+    text_list = parallel_map(
+        func=process_single_video,
+        iterable=args, 
+        num_workers=128,
+        use_process=False,
+        show_progress=True, 
+        per_task_timeout=60,
+    )
+    
+    rprint(text_list[:3])
+    rprint(len(text_list))

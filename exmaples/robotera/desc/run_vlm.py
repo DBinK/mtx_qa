@@ -105,6 +105,7 @@ if __name__ == "__main__":
     # db_path="data/db/robotera/0503.db"
     # db_path="./data/db/tasks.jim_n13.db"
     
+    # tm = TaskManager(db_path, False)
     tm = TaskManager(db_path, True)
 
     vlm_label = VLMLabel(tm, TaskStage.VLM)
@@ -113,12 +114,13 @@ if __name__ == "__main__":
     # batch_id = tm.get_last_batch_id()
     # batch_id = 1778141137
 
-
-    tm.resume_batch(
-        batch_id=batch_id,    # 批次ID
-        resume_failed=True,   # 重新处理失败的
-        # resume_canceled=True  # 恢复取消的
-    )
+    
+    with Timer(text="查询可执行任务用时: {:0.2f} sec", logger=cprint):
+        tm.resume_batch(
+            batch_id=batch_id,    # 批次ID
+            resume_failed=True,   # 重新处理失败的
+            # resume_canceled=True  # 恢复取消的
+        )
 
     # tasks = tm.query_tasks(register_id)
     # task = tasks[0]

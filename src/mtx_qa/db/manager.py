@@ -452,27 +452,36 @@ class TaskManager:
             session.commit()
         logger.info(f"成功删除批次 {batch_id}")
 
+
+
     def resume_batch(self, batch_id: int | None, resume_failed: bool = False, resume_canceled: bool = False):
+        
+        logger.info(f"正在恢复 {batch_id} 任务...")
+        
         st = TaskStatus
         with self.db.session() as session:
-            # 获取需要恢复的任务
+            # 获取需要恢复的任务 - 直接在SQL层面筛选当前状态
             statement = select(BatchTask)
             if batch_id is not None:
                 statement = statement.where(BatchTask.batch_id == batch_id)
             
-            all_tasks = session.exec(statement).all()
+            # 构建需要恢复的状态列表
+            target_statuses = [st.PROCESSING]  # WORKING 状态只有 PROCESSING
+            if resume_failed:
+                target_statuses.append(st.FAILED)
+            if resume_canceled:
+                target_statuses.append(st.CANCELED)
+            
+            # 在数据库层面筛选状态，避免加载所有任务到内存
+            statement = statement.where(col(BatchTask.status).in_(target_statuses))
+            
+            tasks_to_resume = session.exec(statement).all()
             
             count = 0
-            for task in all_tasks:
-                should_resume = (
-                    task.status in fsm.WORKING or
-                    (resume_failed and task.status == st.FAILED) or
-                    (resume_canceled and task.status == st.CANCELED)
-                )
-                if should_resume:
-                    task.retries = 0  # 重置重试次数
-                    fsm.unsafe_trans(task, st.PENDING)
-                    count += 1
+            for task in track(tasks_to_resume, "resumimg"):
+                task.retries = 0  # 重置重试次数
+                fsm.unsafe_trans(task, st.PENDING)
+                count += 1
             
             session.commit()
             logger.success(f"成功恢复 {count} 个任务为 PENDING 状态")

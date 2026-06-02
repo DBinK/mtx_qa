@@ -5,6 +5,7 @@ import json_repair
 from nonone import Result, err, ok
 from rich import print as rprint
 from codetiming import Timer
+from rich.console import Console
 
 from mtx_qa.custom.robotera.desc.prompt import build_messages
 from mtx_qa.custom.robotera.structs import ClipInfo, ClipDesc
@@ -21,6 +22,8 @@ from mtx_qa.vlm.config import ModelID, get_config
 
 from mtx_qa.s3.client import MinioClient, Buckets
 
+con = Console()
+cprint = con.print
 
 class VLMLabel(StageWorker):
     manager: TaskManager
@@ -41,13 +44,13 @@ class VLMLabel(StageWorker):
         assert num_frames or interval_sec, "num_frames interval_sec 必须指定一个参数"
         assert not (num_frames and interval_sec), "num_frames interval_sec 不能同时指定"   
 
-        # with Timer(text=f"S3下载+视频抽帧用时: {{:0.2f}} sec - {vid_path.name}"):
-        img_cv2_list = extract_frames(
-            vid_path,
-            max_width=max_width,
-            num_frames=num_frames,
-            interval_sec=interval_sec,
-        )
+        with Timer(text=f"S3下载+视频抽帧用时: {{:0.2f}} sec - {vid_path.name}"):
+            img_cv2_list = extract_frames(
+                vid_path,
+                max_width=max_width,
+                num_frames=num_frames,
+                interval_sec=interval_sec,
+            )
             
         img_b64_list = cv2_list_to_base64(img_cv2_list)
         msgs = build_messages(clip.info, img_b64_list)
@@ -67,7 +70,10 @@ class VLMLabel(StageWorker):
         }
         
         # --- 核心：英文描述 (链式获取 + 解析) ---
-        res_str = chatbot.chat_with_messages(msgs, json_mode=True)
+        
+        with Timer(text=f"VLM回复用时: {{:0.2f}} sec - {Path(task.file_path).name}", logger=cprint):
+            res_str = chatbot.chat_with_messages(msgs, json_mode=True)
+        
         if res_str.is_err():
             rprint(f"❌ 获取英文描述失败 ({clip.file_name}): {res_str.unwrap_err()}")
             self.manager.update_task(
@@ -98,10 +104,11 @@ class VLMLabel(StageWorker):
         # rprint(label_en)
 
         # --- 旁支：中文翻译 (链式 + 默认值) ---
-        label_zh_desc = (
-            chatbot.chat(f"把下面内容翻译成中文: {label_en.desc}", json_mode=False)
-            .unwrap_or("")
-        )
+        # label_zh_desc = (
+        #     chatbot.chat(f"把下面内容翻译成中文: {label_en.desc}", json_mode=False)
+        #     .unwrap_or("")
+        # )
+        label_zh_desc = ""
 
         # --- 组装结果 ---
         result.update({
@@ -110,13 +117,15 @@ class VLMLabel(StageWorker):
             "task": label_en.task,
         })
 
-        self.manager.update_task(
-            task,
-            status=TaskStatus.SUCCESS,
-            results=result,
-            refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
-        )
-        logger.info(f"{clip.file_name}: '{label_en.task}'")
+        with Timer(text=f"更新到数据库用时: {{:0.2f}} sec - {Path(task.file_path).name}", logger=cprint):
+            self.manager.update_task(
+                task,
+                status=TaskStatus.SUCCESS,
+                results=result,
+                refresh=False,  # 后续不用 task 了, 跳过刷新可以减小耗时
+            )
+        # logger.info(f"{clip.file_name}: '{label_en.task}'")
+        cprint(f"{clip.file_name}: '{label_en.task}'")
         return ok(result)
 
 
