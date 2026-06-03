@@ -73,57 +73,73 @@ class TaskManager:
         logger.info("批量提交消费者线程已停止")
 
     def _compress_and_execute(self, updates_to_commit: list[dict]) -> None:
-        """同一批次内的任务可能有多次状态变更，按 task_id 顺序合并，避免 FSM 状态冲突"""
+        """执行批量提交，增加了单条指令隔离、状态幂等和死循环防护"""
         if not updates_to_commit:
             return
 
-        # 按 task_id 聚合更新流，保持操作序列的先后顺序
+        # 1. 按 task_id 聚合更新流，保持时序
         merged_updates: dict[object, list[dict]] = {}
         for info in updates_to_commit:
             merged_updates.setdefault(info["task_id"], []).append(info)
 
-        try:
-            with self.db.session() as session:
-                for task_id, infos in merged_updates.items():
-                    # 每一个 task_id 只查一次库，获取当前基础状态
-                    task = session.get(BatchTask, task_id)
-                    if not task:
-                        logger.warning(f"异步更新失败：任务 ID {task_id} 在数据库中不存在")
-                        continue
+        failed_infos: list[dict] = []
 
-                    # 顺次应用该任务在本次批处理中的所有变更
-                    for info in infos:
-                        # 1. 优先应用阶段更新
+        with self.db.session() as session:
+            for task_id, infos in merged_updates.items():
+                task = session.get(BatchTask, task_id)
+                if not task:
+                    logger.warning(f"异步更新失败：任务 ID {task_id} 在数据库中不存在")
+                    continue
+
+                # 2. 逐条应用变更，使用嵌套的 savepoint 隔离异常
+                for info in infos:
+                    # 如果目标状态和当前状态已经一致，直接跳过，防止触发 FSM 报相同状态转换错
+                    if info.get('status') is not None and task.status == info['status']:
+                        # 仅应用除了状态以外的其他更新
                         if info.get('stage') is not None:
                             task.stage = info['stage']
-                        
-                        # 2. 应用状态转换（此时 task 在内存中已经连续演进，FSM 不会报错）
-                        if info.get('status') is not None:
-                            if info.get('unsafe', False):
-                                fsm.unsafe_trans(task, info['status'])
-                            else:
-                                fsm.trans(task, info['status'])
-                        
-                        # 3. 应用结果更新
                         if info.get('results') is not None:
-                            new_results = dict(task.results or {})
-                            new_results.update({task.stage.value: info['results']})
-                            task.results = new_results
-                        
-                        # 4. 应用错误更新
+                            task.results = {**(task.results or {}), task.stage.value: info['results']}
                         if info.get('errors') is not None:
-                            new_errors = dict(task.errors or {})
-                            new_errors.update({task.stage.value: info['errors']})
-                            task.errors = new_errors
+                            task.errors = {**(task.errors or {}), task.stage.value: info['errors']}
+                        continue
+
+                    try:
+                        # 使用 SQLModel/SQLAlchemy 的 begin_nested() 开启嵌套事务(Savepoint)
+                        with session.begin_nested():
+                            # 应用阶段更新
+                            if info.get('stage') is not None:
+                                task.stage = info['stage']
                             
+                            # 应用状态转换
+                            if info.get('status') is not None:
+                                if info.get('unsafe', False):
+                                    fsm.unsafe_trans(task, info['status'])
+                                else:
+                                    fsm.trans(task, info['status'])
+                            
+                            # 应用结果更新
+                            if info.get('results') is not None:
+                                task.results = {**(task.results or {}), task.stage.value: info['results']}
+                            
+                            # 应用错误更新
+                            if info.get('errors') is not None:
+                                task.errors = {**(task.errors or {}), task.stage.value: info['errors']}
+                                
+                    except Exception as entry_err:
+                        # 单条状态转换失败，只回滚这一个 savepoint，不影响其他任务
+                        logger.error(f"任务 {task_id} 状态机转换失败 ({task.status} -> {info.get('status')}): {entry_err}")
+                        # 属于逻辑错误(毒丸)，不要丢回队列重试，直接记录或放弃
+                        continue
+
+            try:
                 session.commit()
                 logger.info(f"批量异步提交完成: 成功处理 {len(updates_to_commit)} 条变更指令")
-                
-        except Exception as e:
-            logger.error(f"批量持久化提交失败: {e}")
-            # 发生异常时，原样吐回队列
-            for info in updates_to_commit:
-                self.write_queue.put(info)
+            except Exception as db_err:
+                logger.error(f"数据库整体提交失败（如硬件、锁问题）: {db_err}")
+                # 只有整批提交失败（通常是 DB 级别错误）才考虑安全重试
+                for info in updates_to_commit:
+                    self.write_queue.put(info)  
 
     def trans_status(self, task: BatchTask, status: TaskStatus, persist: bool = True) -> None:
         """执行状态转换（改写为异步内存解耦版本）"""
