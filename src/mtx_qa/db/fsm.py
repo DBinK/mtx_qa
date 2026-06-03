@@ -16,7 +16,7 @@ class TaskStateMachine:
 
     # 合法转移映射
     TRANS: dict[TaskStatus, set[TaskStatus]] = {
-        st.PENDING: {st.PROCESSING, st.CANCELED},             
+        st.PENDING: {st.PROCESSING, st.CANCELED, st.FAILED},             
         st.RETRY: {st.PROCESSING, st.CANCELED},               
         st.PROCESSING: {st.SUCCESS, st.FAILED, st.CANCELED, st.RETRY},  # 正常处理会进入的状态
         st.FAILED: {st.RETRY, st.CANCELED},        # 允许失败重试或者放弃

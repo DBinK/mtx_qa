@@ -1,4 +1,4 @@
-from calendar import c
+
 import json
 import threading
 import time
@@ -54,14 +54,14 @@ class TaskManager:
                 time_passed = time.time() - self._last_commit_time
                 if pending_updates:
                     if len(pending_updates) >= self.batch_threshold or time_passed >= self.batch_interval:
-                        self._execute_batch_commit(pending_updates)
+                        self._compress_and_execute(pending_updates)
                         pending_updates.clear()
                         self._last_commit_time = time.time()
                         
             except KeyboardInterrupt:
                 logger.warning("检测到手动终止信号, 安全释放资源")
                 if pending_updates:
-                    self._execute_batch_commit(pending_updates)
+                    self._compress_and_execute(pending_updates)
                 self.shutdown()
                 break
             except Exception as e:
@@ -69,54 +69,59 @@ class TaskManager:
                 
         # 线程退出前，最后清空一次残留
         if pending_updates:
-            self._execute_batch_commit(pending_updates)
+            self._compress_and_execute(pending_updates)
         logger.info("批量提交消费者线程已停止")
 
-    def _execute_batch_commit(self, updates_to_commit: list[dict]) -> None:
-        """执行批量提交：在独立的消费线程 session 中统一获取并更新，完美规避跨线程锁冲突"""
+    def _compress_and_execute(self, updates_to_commit: list[dict]) -> None:
+        """同一批次内的任务可能有多次状态变更，按 task_id 顺序合并，避免 FSM 状态冲突"""
         if not updates_to_commit:
             return
-        
+
+        # 按 task_id 聚合更新流，保持操作序列的先后顺序
+        merged_updates: dict[object, list[dict]] = {}
+        for info in updates_to_commit:
+            merged_updates.setdefault(info["task_id"], []).append(info)
+
         try:
             with self.db.session() as session:
-                for info in updates_to_commit:
-                    task_id = info["task_id"]
-                    
-                    # 关键：从当前线程的独立 session 里捞出最新的 task 对象
+                for task_id, infos in merged_updates.items():
+                    # 每一个 task_id 只查一次库，获取当前基础状态
                     task = session.get(BatchTask, task_id)
                     if not task:
                         logger.warning(f"异步更新失败：任务 ID {task_id} 在数据库中不存在")
                         continue
-                    
-                    # 1. 优先应用阶段更新
-                    if info.get('stage') is not None:
-                        task.stage = info['stage']
-                    
-                    # 2. 应用状态转换
-                    if info.get('status') is not None:
-                        if info.get('unsafe', False):
-                            fsm.unsafe_trans(task, info['status'])
-                        else:
-                            fsm.trans(task, info['status'])
-                    
-                    # 3. 应用结果更新（完美触发 SQLModel JSON 变更检测）
-                    if info.get('results') is not None:
-                        new_results = dict(task.results or {})
-                        new_results.update({task.stage.value: info['results']})
-                        task.results = new_results
-                    
-                    # 4. 应用错误更新
-                    if info.get('errors') is not None:
-                        new_errors = dict(task.errors or {})
-                        new_errors.update({task.stage.value: info['errors']})
-                        task.errors = new_errors
+
+                    # 顺次应用该任务在本次批处理中的所有变更
+                    for info in infos:
+                        # 1. 优先应用阶段更新
+                        if info.get('stage') is not None:
+                            task.stage = info['stage']
                         
+                        # 2. 应用状态转换（此时 task 在内存中已经连续演进，FSM 不会报错）
+                        if info.get('status') is not None:
+                            if info.get('unsafe', False):
+                                fsm.unsafe_trans(task, info['status'])
+                            else:
+                                fsm.trans(task, info['status'])
+                        
+                        # 3. 应用结果更新
+                        if info.get('results') is not None:
+                            new_results = dict(task.results or {})
+                            new_results.update({task.stage.value: info['results']})
+                            task.results = new_results
+                        
+                        # 4. 应用错误更新
+                        if info.get('errors') is not None:
+                            new_errors = dict(task.errors or {})
+                            new_errors.update({task.stage.value: info['errors']})
+                            task.errors = new_errors
+                            
                 session.commit()
-            logger.debug(f"批量异步提交完成: 成功更新 {len(updates_to_commit)} 个任务")
-            
+                logger.info(f"批量异步提交完成: 成功处理 {len(updates_to_commit)} 条变更指令")
+                
         except Exception as e:
             logger.error(f"批量持久化提交失败: {e}")
-            # 如果遇到严重的硬件/网络盘掉线，将数据吐回队列稍后重试
+            # 发生异常时，原样吐回队列
             for info in updates_to_commit:
                 self.write_queue.put(info)
 
@@ -154,8 +159,12 @@ class TaskManager:
             else:
                 fsm.trans(task, status)
         if results is not None:
+            if task.results is None:
+                task.results = {}
             task.results[task.stage.value] = results
         if errors is not None:
+            if task.errors is None:
+                task.errors = {}
             task.errors[task.stage.value] = errors
 
         # 2. 扔入队列，瞬间返回

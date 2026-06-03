@@ -118,7 +118,7 @@ if __name__ == "__main__":
     # db_path = "data/db/bakm/b8_260427.db"
     # db_path = "data/db/bakm/b9_260504.db"
 
-    tm = TaskManager(db_path, True)
+    tm = TaskManager(db_path, True, 100, 1)
 
     meta_filter = MetaFilter(tm, TaskStage.META)
     vlm_check = VLMCheck(tm, TaskStage.VLM)
@@ -141,5 +141,5 @@ if __name__ == "__main__":
     # process_tasks(meta_filter, 160, batch_id)
     # process_tasks(vlm_check, 16, batch_id)
 
-    # process_tasks_offline(meta_filter, 16, batch_id)
-    process_tasks_offline(vlm_check, 64, batch_id)
+    process_tasks_offline(meta_filter, 16, batch_id)
+    process_tasks_offline(vlm_check, 32, batch_id)
