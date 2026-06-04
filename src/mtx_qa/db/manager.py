@@ -9,6 +9,7 @@ from queue import Empty, Queue
 
 from nonone import Result, err, ok
 from rich.progress import track
+from rich import print as rprint
 from sqlmodel import Session, col, desc, func, select
 
 from mtx_qa.db.engine import Database
@@ -506,7 +507,23 @@ class TaskManager:
             if limit is not None:
                 statement = statement.limit(limit)
 
-            return list(session.exec(statement).all())
+            tasks = list(session.exec(statement).all())
+            
+            # 关键修复：在 Session 关闭前，强制加载所有字段并 expunge 对象
+            for task in tasks:
+                # 方法1：通过 model_dump() 触发所有字段加载
+                _ = task.model_dump()
+                # rprint(task_info)
+                
+                # 方法2（备选）：遍历所有列属性
+                # from sqlalchemy import inspect
+                # for column in inspect(BatchTask).mapper.column_attrs:
+                #     getattr(task, column.key)
+                
+                # 从 session 中分离对象
+                session.expunge(task)
+
+            return tasks
 
     def query_waiting_tasks(
         self,

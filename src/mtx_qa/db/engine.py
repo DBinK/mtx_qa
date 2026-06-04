@@ -81,7 +81,10 @@ class Database:
 
         self.init_db()
 
-        with Session(self.engine) as session:
+        with Session(
+            bind=self.engine,
+            expire_on_commit=False,
+        ) as session:
             yield session
 
     def create_session(self) -> Session:
